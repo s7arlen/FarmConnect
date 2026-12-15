@@ -14,6 +14,7 @@ import { useMounted } from "@/lib/useMounted";
 import LanguageSwitcher from "@/components/shared/LanguageSwitcher";
 import InstallButton from "@/components/pwa/InstallButton";
 import { BrandLogo } from "@/components/shared/BrandLogo";
+import { FARM_EASE } from "@/components/motion/MotionPrimitives";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -124,12 +125,19 @@ export default function Navbar() {
                   href={link.href}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "px-3 py-2 rounded-lg text-sm font-medium transition-colors",
+                    "relative z-0 px-3 py-2 rounded-lg text-sm font-medium transition-colors",
                     isActive
-                      ? "bg-brand-light text-brand-green font-semibold"
-                      : "text-brand-muted hover:text-brand-green hover:bg-brand-light"
+                      ? "text-brand-green font-semibold"
+                      : "text-brand-muted hover:text-brand-green hover:bg-brand-light/70"
                   )}
                 >
+                  {isActive && (
+                    <motion.span
+                      layoutId="desktop-nav-active"
+                      transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                      className="absolute inset-0 rounded-lg bg-brand-light -z-10"
+                    />
+                  )}
                   {link.label}
                 </Link>
               );
@@ -218,7 +226,8 @@ export default function Navbar() {
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
-            className="lg:hidden bg-white border-b border-brand-border px-4 py-4 space-y-3"
+            transition={{ duration: 0.22, ease: FARM_EASE }}
+            className="lg:hidden bg-white border-b border-brand-border px-4 py-4 space-y-3 overflow-hidden"
           >
             {navLinks.map((link) => (
               <Link

@@ -3,7 +3,9 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { motion } from "framer-motion";
 import { Leaf, ArrowRight } from "lucide-react";
+import { FARM_EASE, StaggerContainer, StaggerItem } from "@/components/motion/MotionPrimitives";
 import { useLanguageStore } from "@/store/languageStore";
 import { useMounted } from "@/lib/useMounted";
 import { DEMO_PRODUCTS } from "@/data/demo";
@@ -109,55 +111,66 @@ export default function PopularCategories() {
       </div>
 
       {/* MOBILE / TABLET VIEW (< 1024px) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5 lg:hidden">
+      <StaggerContainer className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5 lg:hidden">
         {mobileCategories.map((cat) => (
-          <Link
-            key={cat.id}
-            href={`/buyer/explore?category=${cat.id}`}
-            className="group relative rounded-2xl overflow-hidden aspect-[4/3] bg-zinc-100 shadow-sm hover:shadow transition-shadow"
-          >
-            <Image
-              src={cat.image}
-              alt={cat.name}
-              fill
-              sizes="(max-width: 640px) 50vw, 25vw"
-              className="object-cover group-hover:scale-105 transition-transform duration-300"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
-            <div className="absolute bottom-2.5 left-3 right-3 text-white">
-              <p className="font-bold text-sm tracking-tight leading-tight">{cat.name}</p>
-              <p className="text-[10px] text-white/85 font-medium">{cat.itemCount}</p>
-            </div>
-          </Link>
+          <StaggerItem key={cat.id}>
+            <motion.div whileTap={{ scale: 0.96 }} transition={{ duration: 0.15 }}>
+              <Link
+                href={`/buyer/explore?category=${cat.id}`}
+                className="group relative block rounded-2xl overflow-hidden aspect-[4/3] bg-zinc-100 shadow-sm hover:shadow transition-shadow"
+              >
+                <Image
+                  src={cat.image}
+                  alt={cat.name}
+                  fill
+                  sizes="(max-width: 640px) 50vw, 25vw"
+                  className="object-cover group-hover:scale-105 transition-transform duration-300"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+                <div className="absolute bottom-2.5 left-3 right-3 text-white">
+                  <p className="font-bold text-sm tracking-tight leading-tight">{cat.name}</p>
+                  <p className="text-[10px] text-white/85 font-medium">{cat.itemCount}</p>
+                </div>
+              </Link>
+            </motion.div>
+          </StaggerItem>
         ))}
-      </div>
+      </StaggerContainer>
 
       {/* DESKTOP VIEW (>= 1024px) */}
-      <div className="hidden lg:grid grid-cols-4 xl:grid-cols-8 gap-3.5 pt-1">
+      <StaggerContainer staggerDelay={0.035} className="hidden lg:grid grid-cols-4 xl:grid-cols-8 gap-3.5 pt-1">
         {desktopCategories.map((cat) => (
-          <Link
-            key={cat.id}
-            href={`/buyer/explore?category=${cat.id}`}
-            className="group bg-white rounded-xl border border-slate-200/90 p-3 hover:border-brand-green hover:shadow-sm transition-all duration-200 flex flex-col items-center text-center"
-          >
-            <div className="w-full aspect-square rounded-lg overflow-hidden relative bg-slate-50 border border-slate-100 mb-2.5">
-              <Image
-                src={cat.image}
-                alt={cat.name}
-                fill
-                sizes="160px"
-                className="object-cover group-hover:scale-105 transition-transform duration-300"
-              />
-            </div>
-            <span className="font-semibold text-slate-800 text-sm group-hover:text-brand-green transition-colors line-clamp-1">
-              {cat.name}
-            </span>
-            <span className="text-[11px] text-slate-500 font-medium mt-0.5">
-              {cat.itemCount}
-            </span>
-          </Link>
+          <StaggerItem key={cat.id}>
+            <motion.div
+              whileHover={{ y: -4 }}
+              whileTap={{ scale: 0.97 }}
+              transition={{ duration: 0.2, ease: FARM_EASE }}
+              className="h-full"
+            >
+              <Link
+                href={`/buyer/explore?category=${cat.id}`}
+                className="group h-full bg-white rounded-xl border border-slate-200/90 p-3 hover:border-brand-green hover:shadow-md transition-all duration-200 flex flex-col items-center text-center"
+              >
+                <div className="w-full aspect-square rounded-lg overflow-hidden relative bg-slate-50 border border-slate-100 mb-2.5">
+                  <Image
+                    src={cat.image}
+                    alt={cat.name}
+                    fill
+                    sizes="160px"
+                    className="object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
+                </div>
+                <span className="font-semibold text-slate-800 text-sm group-hover:text-brand-green transition-colors line-clamp-1">
+                  {cat.name}
+                </span>
+                <span className="text-[11px] text-slate-500 font-medium mt-0.5">
+                  {cat.itemCount}
+                </span>
+              </Link>
+            </motion.div>
+          </StaggerItem>
         ))}
-      </div>
+      </StaggerContainer>
     </div>
   );
 }

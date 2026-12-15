@@ -9,18 +9,20 @@ import { cn } from "@/lib/utils";
 
 interface LanguageOption {
   code: Language;
+  shortCode: string;
   label: string;
   nativeLabel: string;
 }
 
 const LANGUAGES: LanguageOption[] = [
-  { code: "en", label: "English", nativeLabel: "English" },
-  { code: "kn", label: "Kannada", nativeLabel: "ಕನ್ನಡ" },
-  { code: "hi", label: "Hindi", nativeLabel: "हिंदी" },
+  { code: "en", shortCode: "EN", label: "English", nativeLabel: "English" },
+  { code: "kn", shortCode: "KN", label: "Kannada", nativeLabel: "ಕನ್ನಡ" },
+  { code: "hi", shortCode: "HI", label: "Hindi", nativeLabel: "हिंदी" },
 ];
 
 interface LanguageSwitcherProps {
   variant?: "pill" | "navbar" | "dropdown";
+  compact?: boolean;
   className?: string;
   scrolled?: boolean;
   isHeroPage?: boolean;
@@ -28,6 +30,7 @@ interface LanguageSwitcherProps {
 
 export default function LanguageSwitcher({
   variant = "pill",
+  compact = false,
   className,
   scrolled = true,
   isHeroPage = false,
@@ -67,7 +70,8 @@ export default function LanguageSwitcher({
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         className={cn(
-          "inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-full text-xs font-semibold transition-all duration-200 border flex-shrink-0 whitespace-nowrap",
+          "inline-flex items-center rounded-full text-xs font-semibold transition-all duration-200 border flex-shrink-0 whitespace-nowrap",
+          compact ? "h-8 gap-1 px-2" : "gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5",
           variant === "navbar" && isLightText
             ? "bg-white/10 hover:bg-white/20 text-white border-white/20 backdrop-blur-sm"
             : "bg-white hover:bg-brand-light text-brand-dark border-brand-border shadow-sm hover:border-brand-green/30"
@@ -83,7 +87,9 @@ export default function LanguageSwitcher({
           )}
           aria-hidden="true"
         />
-        <span className="tracking-tight">{currentLang.nativeLabel}</span>
+        <span className="tracking-tight">
+          {compact ? currentLang.shortCode : currentLang.nativeLabel}
+        </span>
         <ChevronDown className="w-3 h-3 opacity-70 flex-shrink-0" aria-hidden="true" />
       </button>
 

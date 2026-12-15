@@ -5,6 +5,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import HomeMobileHeader from "@/components/home/HomeMobileHeader";
 import MobileBottomNav, { type MobileNavItem } from "@/components/app/MobileBottomNav";
+import { PageTransition } from "@/components/motion/MotionPrimitives";
 import { useAuthStore } from "@/store/authStore";
 import { useCartStore } from "@/store/cartStore";
 import { useMounted } from "@/lib/useMounted";
@@ -69,7 +70,9 @@ export default function MarketingLayout({
         <Navbar />
       </div>
 
-      <main className="flex-1">{children}</main>
+      <main className="flex-1">
+        <PageTransition>{children}</PageTransition>
+      </main>
 
       <div className="pb-safe lg:pb-0 bg-brand-dark">
         <Footer />

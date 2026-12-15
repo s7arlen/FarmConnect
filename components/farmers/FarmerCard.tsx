@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { motion } from "framer-motion";
+import { FARM_EASE, VIEWPORT_ONCE } from "@/components/motion/MotionPrimitives";
 import { MapPin, CheckCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -23,9 +24,11 @@ export default function FarmerCard({ farmer, products, index = 0 }: FarmerCardPr
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, delay: index * 0.05 }}
+      initial={{ opacity: 0, y: 18 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      whileHover={{ y: -4 }}
+      viewport={VIEWPORT_ONCE}
+      transition={{ duration: 0.36, delay: Math.min(index, 6) * 0.05, ease: FARM_EASE }}
       className="group h-full flex flex-col bg-white rounded-xl border border-brand-border overflow-hidden hover:shadow-md transition-shadow duration-200"
     >
       {/* Cover Image */}

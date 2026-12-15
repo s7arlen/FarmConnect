@@ -3,10 +3,11 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { FadeUp } from "@/components/motion/MotionPrimitives";
 
 export default function SellOnFarmConnectCard() {
   return (
-    <div className="rounded-xl bg-brand-dark text-white p-6 sm:p-7 shadow-sm">
+    <FadeUp className="rounded-xl bg-brand-dark text-white p-6 sm:p-7 shadow-sm">
       <div className="max-w-xl">
         <p className="text-xs font-semibold text-emerald-400 uppercase tracking-wider mb-2">
           Farmer Partnerships
@@ -37,6 +38,6 @@ export default function SellOnFarmConnectCard() {
           </Link>
         </div>
       </div>
-    </div>
+    </FadeUp>
   );
 }

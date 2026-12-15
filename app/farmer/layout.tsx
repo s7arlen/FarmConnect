@@ -26,6 +26,7 @@ import MobileHeader from "@/components/app/MobileHeader";
 import PortalDrawer from "@/components/app/PortalDrawer";
 import LanguageSwitcher from "@/components/shared/LanguageSwitcher";
 import { BrandLogo } from "@/components/shared/BrandLogo";
+import { PageTransition } from "@/components/motion/MotionPrimitives";
 
 const SIDEBAR_LINKS = [
   { href: "/farmer/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -162,8 +163,8 @@ export default function FarmerLayout({ children }: { children: React.ReactNode }
           title={headerTitle}
           onMenuClick={() => setSidebarOpen(true)}
           rightAction={
-            <div className="flex items-center gap-2">
-              <LanguageSwitcher variant="pill" />
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <LanguageSwitcher variant="pill" compact />
               <Link
                 href="/farmer/farm"
                 aria-label="View farm profile"
@@ -175,7 +176,9 @@ export default function FarmerLayout({ children }: { children: React.ReactNode }
           }
         />
 
-        <main className="flex-1 overflow-y-auto bg-brand-cream pb-safe lg:pb-8">{children}</main>
+        <main className="flex-1 overflow-y-auto bg-brand-cream pb-safe lg:pb-8">
+          <PageTransition>{children}</PageTransition>
+        </main>
       </div>
 
       {/* Persistent App Bottom Nav for Mobile Screens */}

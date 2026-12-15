@@ -4,6 +4,7 @@ import React from "react";
 import { Users, ShoppingBag, Handshake } from "lucide-react";
 import { useLanguageStore } from "@/store/languageStore";
 import { useMounted } from "@/lib/useMounted";
+import { StaggerContainer, StaggerItem } from "@/components/motion/MotionPrimitives";
 
 export default function TrustStatsCard() {
   const mounted = useMounted();
@@ -50,12 +51,12 @@ export default function TrustStatsCard() {
   ];
 
   return (
-    <div className="bg-brand-light/60 border border-brand-border/80 rounded-2xl p-4 shadow-sm">
+    <StaggerContainer staggerDelay={0.07} className="bg-brand-light/60 border border-brand-border/80 rounded-2xl p-4 shadow-sm">
       <div className="grid grid-cols-3 divide-x divide-brand-border/60">
         {stats.map((stat) => {
           const Icon = stat.icon;
           return (
-            <div key={stat.label} className="flex flex-col items-center text-center px-1 first:pl-0 last:pr-0">
+            <StaggerItem key={stat.label} className="flex flex-col items-center text-center px-1 first:pl-0 last:pr-0">
               <div className="w-8 h-8 rounded-full bg-brand-green/15 text-brand-green flex items-center justify-center mb-1.5">
                 <Icon className="w-4 h-4 stroke-[2.2]" />
               </div>
@@ -65,10 +66,10 @@ export default function TrustStatsCard() {
               <span className="text-[10px] sm:text-xs text-brand-muted font-medium leading-tight">
                 {stat.label}
               </span>
-            </div>
+            </StaggerItem>
           );
         })}
       </div>
-    </div>
+    </StaggerContainer>
   );
 }

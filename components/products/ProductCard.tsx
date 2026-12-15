@@ -3,7 +3,8 @@
 import React from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
+import { FARM_EASE, VIEWPORT_ONCE } from "@/components/motion/MotionPrimitives";
 import { MapPin, CheckCircle, Plus, Minus, ShoppingCart, Heart, Leaf } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,9 +45,11 @@ export default function ProductCard({
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, delay: index * 0.05 }}
+      initial={{ opacity: 0, y: 16 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      whileHover={{ y: -4 }}
+      viewport={VIEWPORT_ONCE}
+      transition={{ duration: 0.36, delay: Math.min(index, 7) * 0.04, ease: FARM_EASE }}
       className="group h-full flex flex-col bg-white rounded-xl border border-brand-border overflow-hidden hover:shadow-md transition-shadow duration-200"
     >
       {/* Image */}
@@ -89,15 +92,16 @@ export default function ProductCard({
 
           {/* Actions & Badges */}
           <div className="absolute top-2 right-2 flex items-center gap-1.5">
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.82 }}
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
                 toggleWishlist(product);
               }}
               className={cn(
-                "w-8 h-8 rounded-full flex items-center justify-center transition-all shadow-sm",
+                "w-8 h-8 rounded-full flex items-center justify-center transition-colors shadow-sm",
                 wishlisted
                   ? "bg-red-50 text-red-500 hover:bg-red-100"
                   : "bg-white/85 backdrop-blur-sm text-brand-muted hover:text-red-500 hover:bg-white"
@@ -105,8 +109,8 @@ export default function ProductCard({
               aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
               aria-pressed={wishlisted}
             >
-              <Heart className={cn("w-4 h-4", wishlisted && "fill-current")} aria-hidden="true" />
-            </button>
+              <Heart className={cn("w-4 h-4 transition-transform duration-150", wishlisted && "fill-current scale-110")} aria-hidden="true" />
+            </motion.button>
             {product.farmerVerified && (
               <div
                 role="img"
@@ -158,49 +162,76 @@ export default function ProductCard({
 
         {/* Cart Controls */}
         <div className="mt-auto pt-3">
-          {!isAvailable ? (
-            <Button variant="outline" size="sm" className="w-full" disabled>
-              Unavailable
-            </Button>
-          ) : inCart ? (
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => updateQuantity(product.id, qty - 1)}
-                className="w-9 h-9 rounded-lg border border-brand-border flex items-center justify-center hover:bg-brand-light transition-colors"
-                aria-label={`Decrease quantity of ${product.name}`}
+          <AnimatePresence mode="wait" initial={false}>
+            {!isAvailable ? (
+              <motion.div
+                key="unavailable"
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.96 }}
+                transition={{ duration: 0.14 }}
               >
-                <Minus className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-              <span className="flex-1 text-center text-sm font-semibold text-brand-text">
-                {qty} {product.unit}
-              </span>
-              <button
-                type="button"
-                onClick={() => addItem(product, 1)}
-                disabled={qty >= product.quantity}
-                className={cn(
-                  "w-9 h-9 rounded-lg border border-brand-border flex items-center justify-center transition-colors",
-                  qty >= product.quantity
-                    ? "opacity-40 cursor-not-allowed"
-                    : "hover:bg-brand-light"
-                )}
-                aria-label={`Increase quantity of ${product.name}`}
+                <Button variant="outline" size="sm" className="w-full" disabled>
+                  Unavailable
+                </Button>
+              </motion.div>
+            ) : inCart ? (
+              <motion.div
+                key="stepper"
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                transition={{ duration: 0.14 }}
+                className="flex items-center gap-2"
               >
-                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-            </div>
-          ) : (
-            <Button
-              type="button"
-              size="sm"
-              className="w-full gap-1.5"
-              onClick={() => addItem(product, 1)}
-            >
-              <ShoppingCart className="w-3.5 h-3.5" aria-hidden="true" />
-              Add
-            </Button>
-          )}
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.88 }}
+                  onClick={() => updateQuantity(product.id, qty - 1)}
+                  className="w-9 h-9 rounded-lg border border-brand-border flex items-center justify-center hover:bg-brand-light transition-colors"
+                  aria-label={`Decrease quantity of ${product.name}`}
+                >
+                  <Minus className="w-3.5 h-3.5" aria-hidden="true" />
+                </motion.button>
+                <span className="flex-1 text-center text-sm font-semibold text-brand-text">
+                  {qty} {product.unit}
+                </span>
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.88 }}
+                  onClick={() => addItem(product, 1)}
+                  disabled={qty >= product.quantity}
+                  className={cn(
+                    "w-9 h-9 rounded-lg border border-brand-border flex items-center justify-center transition-colors",
+                    qty >= product.quantity
+                      ? "opacity-40 cursor-not-allowed"
+                      : "hover:bg-brand-light"
+                  )}
+                  aria-label={`Increase quantity of ${product.name}`}
+                >
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                </motion.button>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="add-btn"
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                transition={{ duration: 0.14 }}
+              >
+                <Button
+                  type="button"
+                  size="sm"
+                  className="w-full gap-1.5"
+                  onClick={() => addItem(product, 1)}
+                >
+                  <ShoppingCart className="w-3.5 h-3.5" aria-hidden="true" />
+                  Add
+                </Button>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
     </motion.div>

@@ -100,15 +100,15 @@ export default function HomeMobileHeader() {
 
   return (
     <>
-      <header className="lg:hidden sticky top-0 z-40 bg-brand-dark text-white px-3 sm:px-4 py-3 flex items-center justify-between gap-1.5 shadow-sm">
-        <Link href={activeUser ? profileHref : "/?guest=1"} className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
-          <BrandLogo size="xs" className="sm:w-8 sm:h-8 sm:rounded-xl" />
-          <span className="font-bold text-[15px] sm:text-lg tracking-tight text-white whitespace-nowrap">FarmConnect</span>
+      <header className="lg:hidden sticky top-0 z-40 bg-brand-dark text-white px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2 shadow-sm">
+        <Link href={activeUser ? profileHref : "/?guest=1"} className="flex items-center gap-2 flex-shrink-0">
+          <BrandLogo size="sm" />
+          <span className="font-bold text-base sm:text-lg tracking-tight text-white whitespace-nowrap">FarmConnect</span>
         </Link>
 
-        <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
-          <InstallButton variant="dark" />
-          <LanguageSwitcher variant="navbar" isHeroPage={false} />
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <InstallButton variant="dark" iconOnly />
+          <LanguageSwitcher variant="navbar" compact isHeroPage={false} />
 
           <button
             type="button"

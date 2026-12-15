@@ -3,6 +3,8 @@
 import React, { useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { motion } from "framer-motion";
+import { FARM_EASE } from "@/components/motion/MotionPrimitives";
 import {
   ArrowRight,
   MapPin,
@@ -64,7 +66,12 @@ export default function DesktopRealisticHero() {
 
         <div className="relative z-10 grid grid-cols-12 gap-8 items-center">
           {/* Left Column: Direct Store Value Proposition (7 cols) */}
-          <div className="col-span-7 space-y-5 pr-2 xl:pr-6">
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.42, ease: FARM_EASE }}
+            className="col-span-7 space-y-5 pr-2 xl:pr-6"
+          >
             <h1 className="text-4xl xl:text-5xl font-extrabold text-white tracking-tight leading-[1.15]">
               Fresh farm produce, delivered to your doorstep.
             </h1>
@@ -126,10 +133,15 @@ export default function DesktopRealisticHero() {
                 </Link>
               </div>
             </div>
-          </div>
+          </motion.div>
 
           {/* Right Column: Harvest Spotlight (5 cols) */}
-          <div className="col-span-5">
+          <motion.div
+            initial={{ opacity: 0, y: 20, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.45, delay: 0.1, ease: FARM_EASE }}
+            className="col-span-5"
+          >
             <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xl p-5">
               <div className="flex items-center justify-between pb-3.5 border-b border-slate-100 gap-2">
                 <div className="flex items-center gap-3 min-w-0">
@@ -193,10 +205,11 @@ export default function DesktopRealisticHero() {
                         </div>
                       </div>
 
-                      <button
+                      <motion.button
                         type="button"
+                        whileTap={{ scale: 0.93 }}
                         onClick={() => handleAddToCart(product)}
-                        className={`h-8 px-3 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all flex-shrink-0 ${
+                        className={`h-8 px-3 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors flex-shrink-0 ${
                           isAdded
                             ? "bg-brand-green text-white"
                             : "bg-emerald-50 hover:bg-brand-green text-emerald-800 hover:text-white border border-emerald-200/80 shadow-sm"
@@ -213,7 +226,7 @@ export default function DesktopRealisticHero() {
                             <span>Add</span>
                           </>
                         )}
-                      </button>
+                      </motion.button>
                     </div>
                   );
                 })}
@@ -232,7 +245,7 @@ export default function DesktopRealisticHero() {
                 </Link>
               </div>
             </div>
-          </div>
+          </motion.div>
         </div>
       </div>
     </section>

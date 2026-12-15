@@ -14,6 +14,7 @@ import {
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { BrandLogo } from "@/components/shared/BrandLogo";
+import { FARM_EASE } from "@/components/motion/MotionPrimitives";
 
 const ROLES = [
   {
@@ -123,7 +124,7 @@ export default function RoleSelectionPage() {
 
             {/* The 3 Minimal Role Cards */}
             <div className="mt-5 space-y-3" role="radiogroup" aria-label="Choose your account type">
-              {ROLES.map((role) => {
+              {ROLES.map((role, idx) => {
                 const Icon = role.icon;
                 const isSelected = selectedRole === role.id;
 
@@ -134,6 +135,9 @@ export default function RoleSelectionPage() {
                     role="radio"
                     aria-checked={isSelected}
                     onClick={() => setSelectedRole(role.id)}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.28, delay: idx * 0.06, ease: FARM_EASE }}
                     whileTap={{ scale: 0.985 }}
                     className={cn(
                       "w-full text-left p-3.5 sm:p-4 rounded-2xl border-2 transition-all cursor-pointer select-none flex items-center justify-between gap-3.5",
@@ -183,7 +187,14 @@ export default function RoleSelectionPage() {
                       )}
                     >
                       {isSelected && (
-                        <CheckCircle2 className="w-3.5 h-3.5 fill-current stroke-white stroke-[2.5]" />
+                        <motion.span
+                          initial={{ scale: 0.5, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          transition={{ type: "spring", stiffness: 500, damping: 25 }}
+                          className="flex items-center justify-center"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5 fill-current stroke-white stroke-[2.5]" />
+                        </motion.span>
                       )}
                     </div>
                   </motion.button>

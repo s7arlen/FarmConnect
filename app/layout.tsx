@@ -3,6 +3,7 @@ import "./globals.css";
 import { Toaster } from "@/components/ui/toast";
 import { AuthHydrator } from "@/components/auth/AuthHydrator";
 import { ServiceWorkerRegistrar } from "@/components/pwa/ServiceWorkerRegistrar";
+import { MotionProvider } from "@/components/motion/MotionPrimitives";
 
 export const metadata: Metadata = {
   title: {
@@ -61,19 +62,21 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="min-h-screen bg-white text-brand-text">
-        <ServiceWorkerRegistrar />
-        <AuthHydrator />
-        {children}
-        <Toaster
-          position="top-right"
-          offset={64}
-          toastOptions={{
-            style: {
-              borderRadius: "10px",
-              border: "1px solid #E7EDE2",
-            },
-          }}
-        />
+        <MotionProvider>
+          <ServiceWorkerRegistrar />
+          <AuthHydrator />
+          {children}
+          <Toaster
+            position="top-right"
+            offset={64}
+            toastOptions={{
+              style: {
+                borderRadius: "10px",
+                border: "1px solid #E7EDE2",
+              },
+            }}
+          />
+        </MotionProvider>
       </body>
     </html>
   );

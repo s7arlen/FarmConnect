@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { motion } from "framer-motion";
 import { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -46,12 +47,20 @@ export default function MobileBottomNav({ items }: MobileBottomNavProps) {
               )}
             >
               {/* Active Pill Indicator */}
-              <div
+              <motion.div
+                whileTap={{ scale: 0.92 }}
                 className={cn(
-                  "relative flex items-center justify-center w-12 h-7 rounded-full transition-all duration-200",
-                  isActive ? "bg-brand-light font-semibold" : "group-hover:bg-brand-cream"
+                  "relative z-0 flex items-center justify-center w-12 h-7 rounded-full transition-colors duration-200",
+                  !isActive && "group-hover:bg-brand-cream"
                 )}
               >
+                {isActive && (
+                  <motion.span
+                    layoutId="mobile-nav-active-pill"
+                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 rounded-full bg-brand-light -z-10"
+                  />
+                )}
                 <Icon
                   className={cn(
                     "w-5 h-5 transition-transform duration-200",
@@ -60,11 +69,17 @@ export default function MobileBottomNav({ items }: MobileBottomNavProps) {
                 />
                 {/* Badge (e.g. cart items count) */}
                 {item.badge !== undefined && item.badge !== 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-brand-green text-white text-[10px] font-bold rounded-full flex items-center justify-center ring-2 ring-white animate-in zoom-in-75">
+                  <motion.span
+                    key={String(item.badge)}
+                    initial={{ scale: 0.7 }}
+                    animate={{ scale: 1 }}
+                    transition={{ type: "spring", stiffness: 500, damping: 22 }}
+                    className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-brand-green text-white text-[10px] font-bold rounded-full flex items-center justify-center ring-2 ring-white"
+                  >
                     {item.badge}
-                  </span>
+                  </motion.span>
                 )}
-              </div>
+              </motion.div>
 
               {/* Label */}
               <span

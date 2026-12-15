@@ -3,7 +3,9 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { motion } from "framer-motion";
 import { Tractor, ArrowRight, CheckCircle, MapPin, Star, Map } from "lucide-react";
+import { FARM_EASE, VIEWPORT_ONCE } from "@/components/motion/MotionPrimitives";
 import { DEMO_FARMERS } from "@/data/demo";
 import { useLanguageStore } from "@/store/languageStore";
 import { useLocationStore } from "@/store/locationStore";
@@ -79,13 +81,18 @@ export default function NearbyFarmersSection() {
       </div>
 
       <div className="space-y-2.5">
-        {nearbyFarmers.map(({ farmer, km }) => {
+        {nearbyFarmers.map(({ farmer, km }, idx) => {
           const shortAddress = farmer.address?.split(",")[0] || "Karnataka";
           const distanceText = km !== undefined ? `${shortAddress} • ${km} km` : shortAddress;
 
           return (
-            <div
+            <motion.div
               key={farmer.id}
+              initial={{ opacity: 0, y: 12 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              whileTap={{ scale: 0.985 }}
+              viewport={VIEWPORT_ONCE}
+              transition={{ duration: 0.32, delay: idx * 0.06, ease: FARM_EASE }}
               className="bg-white rounded-2xl p-3 border border-brand-border hover:shadow-sm transition-shadow flex items-center gap-3"
             >
               <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-brand-light flex-shrink-0">
@@ -130,7 +137,7 @@ export default function NearbyFarmersSection() {
               >
                 {mounted ? t("viewProfile") : "View Profile"}
               </Link>
-            </div>
+            </motion.div>
           );
         })}
       </div>

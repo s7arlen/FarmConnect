@@ -4,8 +4,10 @@ import React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { motion } from "framer-motion";
 import { ArrowRight, Leaf, Sprout, Users, ShieldCheck } from "lucide-react";
 import { BrandLogo } from "@/components/shared/BrandLogo";
+import { FARM_EASE } from "@/components/motion/MotionPrimitives";
 
 export default function WelcomePage() {
   const router = useRouter();
@@ -78,7 +80,12 @@ export default function WelcomePage() {
         <main className="w-full max-w-7xl mx-auto px-8 py-12 flex-1 flex items-center justify-between gap-16">
           
           {/* Left Column: Bold Headline & Actions */}
-          <div className="max-w-2xl text-white">
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.42, ease: FARM_EASE }}
+            className="max-w-2xl text-white"
+          >
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#53832F]/30 border border-[#7CB85C]/40 text-[#D6F0C7] text-xs font-semibold uppercase tracking-wider mb-6 backdrop-blur-sm">
               <Leaf className="w-3.5 h-3.5 stroke-[2.2]" />
               <span>Direct Local Agriculture</span>
@@ -128,10 +135,15 @@ export default function WelcomePage() {
                 <p className="text-xs text-white/70 font-medium mt-0.5">Happy Buyers</p>
               </div>
             </div>
-          </div>
+          </motion.div>
 
           {/* Right Column: 3 Frosted Feature Pillar Cards */}
-          <div className="w-full max-w-md bg-[#0F2612]/75 backdrop-blur-xl rounded-3xl border border-white/15 p-8 shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
+          <motion.div
+            initial={{ opacity: 0, y: 22, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.45, delay: 0.1, ease: FARM_EASE }}
+            className="w-full max-w-md bg-[#0F2612]/75 backdrop-blur-xl rounded-3xl border border-white/15 p-8 shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
+          >
             <h2 className="text-lg font-bold text-white tracking-tight mb-1">
               Why Choose FarmConnect?
             </h2>
@@ -189,7 +201,7 @@ export default function WelcomePage() {
                 Join as Buyer, Farmer, or Bulk Buyer &rarr;
               </Link>
             </div>
-          </div>
+          </motion.div>
 
         </main>
 
@@ -260,7 +272,12 @@ export default function WelcomePage() {
           </header>
 
           {/* Mobile Hero Headline */}
-          <div className="relative z-20 px-6 pb-8">
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.38, ease: FARM_EASE }}
+            className="relative z-20 px-6 pb-8"
+          >
             <h1 className="text-[34px] sm:text-[38px] leading-[1.08] font-black text-white tracking-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.7)]">
               Fresh food.
               <br />
@@ -269,7 +286,7 @@ export default function WelcomePage() {
             <p className="mt-2.5 text-xs sm:text-[13px] text-white/95 max-w-[290px] font-medium leading-snug drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]">
               Connect with nearby farmers and bring fresh produce straight to your table.
             </p>
-          </div>
+          </motion.div>
 
           {/* Organic Wave Divider Transition */}
           <div className="absolute -bottom-1 left-0 right-0 w-full overflow-hidden leading-none z-10 pointer-events-none">
@@ -285,7 +302,12 @@ export default function WelcomePage() {
         </section>
 
         {/* Bottom Interactive Container: Soft Cream (#F4F7EE) */}
-        <section className="relative z-20 bg-[#F4F7EE] flex-1 flex flex-col justify-between px-5 sm:px-6 pt-2 pb-8 max-w-lg mx-auto w-full">
+        <motion.section
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.08, ease: FARM_EASE }}
+          className="relative z-20 bg-[#F4F7EE] flex-1 flex flex-col justify-between px-5 sm:px-6 pt-2 pb-8 max-w-lg mx-auto w-full"
+        >
           
           {/* 3 Modern Feature Cards (Pill Tiles) */}
           <div className="grid grid-cols-3 gap-2.5 sm:gap-3 py-2 sm:py-3">
@@ -365,7 +387,7 @@ export default function WelcomePage() {
           </div>
 
 
-        </section>
+        </motion.section>
 
       </div>
 

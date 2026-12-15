@@ -27,6 +27,7 @@ import MobileHeader from "@/components/app/MobileHeader";
 import PortalDrawer from "@/components/app/PortalDrawer";
 import LanguageSwitcher from "@/components/shared/LanguageSwitcher";
 import { BrandLogo } from "@/components/shared/BrandLogo";
+import { PageTransition } from "@/components/motion/MotionPrimitives";
 
 const SIDEBAR_LINKS = [
   { href: "/buyer/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -233,8 +234,8 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
           title={headerTitle}
           onMenuClick={() => setSidebarOpen(true)}
           rightAction={
-            <div className="flex items-center gap-2">
-              <LanguageSwitcher variant="pill" />
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <LanguageSwitcher variant="pill" compact />
               <Link
                 href="/buyer/cart"
                 className="relative p-2 rounded-full hover:bg-brand-light text-brand-dark transition-colors"
@@ -251,7 +252,9 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
           }
         />
 
-        <main className="flex-1 overflow-y-auto bg-brand-cream pb-safe lg:pb-8">{children}</main>
+        <main className="flex-1 overflow-y-auto bg-brand-cream pb-safe lg:pb-8">
+          <PageTransition>{children}</PageTransition>
+        </main>
       </div>
 
       {/* App-Like Mobile Bottom Navigation Bar (< 1024px) */}

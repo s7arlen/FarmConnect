@@ -23,6 +23,7 @@ import MobileHeader from "@/components/app/MobileHeader";
 import PortalDrawer from "@/components/app/PortalDrawer";
 import LanguageSwitcher from "@/components/shared/LanguageSwitcher";
 import { BrandLogo } from "@/components/shared/BrandLogo";
+import { PageTransition } from "@/components/motion/MotionPrimitives";
 
 const SIDEBAR_LINKS = [
   { href: "/bulk-buyer/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -165,7 +166,7 @@ export default function BulkBuyerLayout({ children }: { children: React.ReactNod
           onMenuClick={() => setSidebarOpen(true)}
           rightAction={
             <div className="flex items-center gap-1.5">
-              <LanguageSwitcher variant="pill" />
+              <LanguageSwitcher variant="pill" compact />
               <Link
                 href="/bulk-buyer/requirements/create"
                 className="p-1.5 px-2.5 rounded-lg bg-brand-light text-brand-green font-semibold text-xs flex items-center gap-1 hover:bg-brand-light/80 transition-colors"
@@ -177,7 +178,9 @@ export default function BulkBuyerLayout({ children }: { children: React.ReactNod
           }
         />
 
-        <main className="flex-1 overflow-y-auto bg-brand-cream pb-safe lg:pb-8">{children}</main>
+        <main className="flex-1 overflow-y-auto bg-brand-cream pb-safe lg:pb-8">
+          <PageTransition>{children}</PageTransition>
+        </main>
       </div>
 
       {/* App-Like Mobile Bottom Navigation Bar */}
