@@ -6,3 +6,5 @@ export * from "./orderItems";
 export * from "./reviews";
 export * from "./bulkRequests";
 export * from "./notifications";
+export * from "./security";
+export * from "./platform";

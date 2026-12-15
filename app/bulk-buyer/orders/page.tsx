@@ -1,44 +1,49 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ClipboardList, Package, Calendar, ArrowRight, Truck } from "lucide-react";
+import { ClipboardList, Package, Calendar, ArrowRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import EmptyState from "@/components/shared/EmptyState";
-import { formatCurrency, formatDate, getOrderStatusLabel, getOrderStatusColor } from "@/lib/utils";
-import type { OrderStatus } from "@/types/order";
-
-const DEMO_BULK_ORDERS = [
-  {
-    id: "bulk-ord-1",
-    farmerName: "Joseph's Farm",
-    farmerAddress: "Bantwal, Karnataka",
-    productName: "Fresh Tomatoes (Grade A)",
-    quantity: 200,
-    unit: "kg",
-    totalAmount: 8000,
-    status: "PREPARING" as OrderStatus,
-    preferredDate: "2026-11-28",
-    createdAt: new Date("2026-11-18"),
-  },
-  {
-    id: "bulk-ord-2",
-    farmerName: "Maria's Organic Farm",
-    farmerAddress: "Moodbidri, Karnataka",
-    productName: "Red Onions",
-    quantity: 150,
-    unit: "kg",
-    totalAmount: 5250,
-    status: "COMPLETED" as OrderStatus,
-    preferredDate: "2026-11-15",
-    createdAt: new Date("2026-11-10"),
-  },
-];
+import ErrorState from "@/components/shared/ErrorState";
+import { PageLoader } from "@/components/shared/LoadingSpinner";
+import {
+  formatCurrency,
+  formatDate,
+  getOrderStatusLabel,
+  getOrderStatusColor,
+} from "@/lib/utils";
+import type { Order } from "@/types/order";
 
 export default function BulkOrdersPage() {
-  const [orders] = useState(DEMO_BULK_ORDERS);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  async function loadOrders() {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/orders?limit=50");
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        setError(err.error || "Unable to load bulk orders.");
+        return;
+      }
+      const data = await res.json();
+      setOrders(Array.isArray(data.orders) ? data.orders : []);
+    } catch {
+      setError("Network error while loading orders.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadOrders();
+  }, []);
 
   return (
     <div className="p-4 md:p-8 max-w-5xl mx-auto">
@@ -49,67 +54,72 @@ export default function BulkOrdersPage() {
             Track wholesale shipments and fulfillment status
           </p>
         </div>
-        <Link href="/bulk-buyer/requirements/create">
-          <Button size="sm" className="gap-2">
-            New Requirement
-          </Button>
+        <Link
+          href="/bulk-buyer/requirements/create"
+          className={buttonVariants({ size: "sm", className: "gap-2" })}
+        >
+          New Requirement
         </Link>
       </div>
 
-      {orders.length === 0 ? (
+      {loading ? (
+        <PageLoader />
+      ) : error ? (
+        <ErrorState description={error} onRetry={loadOrders} />
+      ) : orders.length === 0 ? (
         <EmptyState
           icon={<ClipboardList className="w-8 h-8" />}
           title="No bulk orders yet"
-          description="Orders placed through bulk requirements appear here."
+          description="Orders placed from your account will appear here."
           action={{ label: "Create Requirement", href: "/bulk-buyer/requirements/create" }}
         />
       ) : (
         <div className="space-y-4">
-          {orders.map((ord) => (
-            <Card key={ord.id} className="hover:border-brand-green/50 transition-colors shadow-sm">
-              <CardContent className="p-6">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  <div className="space-y-1.5">
+          {orders.map((ord) => {
+            const firstItemName = ord.items?.[0]?.productName || ord.farmName || "Wholesale Order";
+            return (
+              <Card key={ord.id} className="hover:border-brand-green/50 transition-colors shadow-sm">
+                <CardContent className="p-6">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-3 flex-wrap">
+                        <h2 className="font-bold text-brand-text text-base">{firstItemName}</h2>
+                        <Badge className={getOrderStatusColor(ord.status)}>
+                          {getOrderStatusLabel(ord.status)}
+                        </Badge>
+                      </div>
+
+                      <p className="text-sm font-medium text-brand-text/80">
+                        Supplied by: <span className="text-brand-green">{ord.farmName || "Local Farm"}</span>
+                      </p>
+
+                      <div className="flex items-center gap-4 text-xs text-brand-muted pt-1 flex-wrap">
+                        <span className="flex items-center gap-1 font-semibold text-brand-text">
+                          <Package className="w-3.5 h-3.5 text-brand-green" aria-hidden="true" />
+                          {ord.items?.length || 0} item(s)
+                        </span>
+                        <span>Total: {formatCurrency(Number(ord.totalAmount))}</span>
+                        <span className="flex items-center gap-1">
+                          <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                          Placed: {formatDate(ord.createdAt)}
+                        </span>
+                      </div>
+                    </div>
+
                     <div className="flex items-center gap-3">
-                      <h3 className="font-bold text-brand-text text-base">{ord.productName}</h3>
-                      <Badge className={getOrderStatusColor(ord.status)}>
-                        {getOrderStatusLabel(ord.status)}
-                      </Badge>
-                    </div>
-
-                    <p className="text-sm font-medium text-brand-text/80">
-                      Supplied by: <span className="text-brand-green">{ord.farmerName}</span> ({ord.farmerAddress})
-                    </p>
-
-                    <div className="flex items-center gap-4 text-xs text-brand-muted pt-1 flex-wrap">
-                      <span className="flex items-center gap-1 font-semibold text-brand-text">
-                        <Package className="w-3.5 h-3.5 text-brand-green" />
-                        {ord.quantity} {ord.unit}
-                      </span>
-                      <span>Total: {formatCurrency(ord.totalAmount)}</span>
-                      <span className="flex items-center gap-1">
-                        <Calendar className="w-3.5 h-3.5" />
-                        Target: {formatDate(new Date(ord.preferredDate))}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Truck className="w-3.5 h-3.5" />
-                        Local Delivery
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-3">
-                    <Link href={`/buyer/orders/${ord.id}`}>
-                      <Button variant="outline" size="sm" className="gap-1.5">
+                      <Link
+                        href={`/buyer/orders/${ord.id}`}
+                        className={buttonVariants({ variant: "outline", size: "sm", className: "gap-1.5" })}
+                      >
                         View Details
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </Button>
-                    </Link>
+                        <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                      </Link>
+                    </div>
                   </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       )}
     </div>

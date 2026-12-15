@@ -27,6 +27,9 @@ export const useCartStore = create<CartState>()(
       items: [],
 
       addItem: (product, quantity = 1) => {
+        if (product.quantity <= 0 || quantity <= 0 || product.status === "UNAVAILABLE") {
+          return;
+        }
         set((state) => {
           const existing = state.items.find(
             (item) => item.product.id === product.id

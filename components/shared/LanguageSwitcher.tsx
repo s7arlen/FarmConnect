@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { Globe, ChevronDown, Check } from "lucide-react";
 import { useLanguageStore } from "@/store/languageStore";
 import { type Language } from "@/lib/i18n/translations";
+import { useMounted } from "@/lib/useMounted";
 import { cn } from "@/lib/utils";
 
 interface LanguageOption {
@@ -31,23 +32,33 @@ export default function LanguageSwitcher({
   scrolled = true,
   isHeroPage = false,
 }: LanguageSwitcherProps) {
+  const mounted = useMounted();
   const { language, setLanguage } = useLanguageStore();
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Close when clicked outside
   useEffect(() => {
+    if (!isOpen) return;
     function handleClickOutside(event: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         setIsOpen(false);
       }
     }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+      }
+    }
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen]);
 
-  const currentLang = LANGUAGES.find((l) => l.code === language) || LANGUAGES[0];
-
+  const activeLanguage = mounted ? language : "en";
+  const currentLang = LANGUAGES.find((l) => l.code === activeLanguage) || LANGUAGES[0];
   const isLightText = isHeroPage && !scrolled;
 
   return (
@@ -59,18 +70,27 @@ export default function LanguageSwitcher({
           "inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-full text-xs font-semibold transition-all duration-200 border flex-shrink-0 whitespace-nowrap",
           variant === "navbar" && isLightText
             ? "bg-white/10 hover:bg-white/20 text-white border-white/20 backdrop-blur-sm"
-            : "bg-white hover:bg-brand-light text-brand-dark border-brand-border shadow-2xs hover:border-brand-green/30"
+            : "bg-white hover:bg-brand-light text-brand-dark border-brand-border shadow-sm hover:border-brand-green/30"
         )}
         aria-label="Select language"
+        aria-haspopup="menu"
         aria-expanded={isOpen}
       >
-        <Globe className={cn("w-3.5 h-3.5 flex-shrink-0", variant === "navbar" && isLightText ? "text-white" : "text-brand-green")} />
+        <Globe
+          className={cn(
+            "w-3.5 h-3.5 flex-shrink-0",
+            variant === "navbar" && isLightText ? "text-white" : "text-brand-green"
+          )}
+          aria-hidden="true"
+        />
         <span className="tracking-tight">{currentLang.nativeLabel}</span>
-        <ChevronDown className="w-3 h-3 opacity-70 flex-shrink-0" />
+        <ChevronDown className="w-3 h-3 opacity-70 flex-shrink-0" aria-hidden="true" />
       </button>
 
       {isOpen && (
         <div
+          role="menu"
+          aria-label="Language options"
           className="absolute right-0 mt-2 w-44 rounded-2xl bg-white border border-brand-border shadow-lg py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150"
           style={{ transformOrigin: "top right" }}
         >
@@ -78,10 +98,13 @@ export default function LanguageSwitcher({
             Language / ಭಾಷೆ / भाषा
           </div>
           {LANGUAGES.map((lang) => {
-            const isSelected = lang.code === language;
+            const isSelected = lang.code === activeLanguage;
             return (
               <button
                 key={lang.code}
+                type="button"
+                role="menuitemradio"
+                aria-checked={isSelected}
                 onClick={() => {
                   setLanguage(lang.code);
                   setIsOpen(false);
@@ -97,7 +120,7 @@ export default function LanguageSwitcher({
                   <span className="text-xs">{lang.nativeLabel}</span>
                   <span className="text-[10px] text-brand-muted">{lang.label}</span>
                 </div>
-                {isSelected && <Check className="w-4 h-4 text-brand-green" />}
+                {isSelected && <Check className="w-4 h-4 text-brand-green" aria-hidden="true" />}
               </button>
             );
           })}

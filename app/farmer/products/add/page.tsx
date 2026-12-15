@@ -4,9 +4,9 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Upload } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -32,7 +32,6 @@ const STATUSES = [
 export default function AddProductPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
 
   const {
     register,
@@ -62,23 +61,14 @@ export default function AddProductPage() {
         toast.success("Product added successfully!");
         router.push("/farmer/products");
       } else {
-        const err = await response.json();
+        const err = await response.json().catch(() => ({}));
         toast.error(err.error || "Failed to add product");
       }
     } catch {
-      // Demo mode
-      toast.success("Product added! (Demo mode)");
-      router.push("/farmer/products");
+      toast.error("Network error while adding product. Please try again.");
     } finally {
       setLoading(false);
     }
-  }
-
-  function handleImageChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const url = URL.createObjectURL(file);
-    setImagePreview(url);
   }
 
   return (
@@ -94,13 +84,13 @@ export default function AddProductPage() {
       <h1 className="text-2xl font-bold text-brand-text mb-6">Add New Product</h1>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-        {/* Cloudinary Image Upload */}
-        <Card className="rounded-2xl border-brand-border shadow-2xs">
+        {/* Image Upload */}
+        <Card className="rounded-2xl border-brand-border shadow-sm">
           <CardContent className="p-5">
             <ImageUploader
               label="Product Image"
               value={watch("image")}
-              onChange={(url) => setValue("image", url)}
+              onChange={(url) => setValue("image", url, { shouldValidate: true })}
               folder="farmconnect/products"
               aspectRatio="video"
             />
@@ -120,11 +110,17 @@ export default function AddProductPage() {
             />
 
             <div>
-              <label className="block text-sm font-medium text-brand-text mb-1.5">
+              <label htmlFor="add-product-category" className="block text-sm font-medium text-brand-text mb-1.5">
                 Category *
               </label>
-              <Select value={category} onValueChange={(v) => setValue("category", v)}>
-                <SelectTrigger className={errors.category ? "border-brand-error" : ""}>
+              <Select
+                value={category}
+                onValueChange={(v) => setValue("category", v, { shouldValidate: true })}
+              >
+                <SelectTrigger
+                  id="add-product-category"
+                  className={errors.category ? "border-brand-error" : ""}
+                >
                   <SelectValue placeholder="Select a category" />
                 </SelectTrigger>
                 <SelectContent>
@@ -166,19 +162,27 @@ export default function AddProductPage() {
                 {...register("price", { valueAsNumber: true })}
               />
               <div>
-                <label className="block text-sm font-medium text-brand-text mb-1.5">
+                <label htmlFor="add-product-unit" className="block text-sm font-medium text-brand-text mb-1.5">
                   Unit *
                 </label>
-                <Select value={unit} onValueChange={(v) => setValue("unit", v as typeof unit)}>
-                  <SelectTrigger>
+                <Select
+                  value={unit}
+                  onValueChange={(v) => setValue("unit", v as typeof unit, { shouldValidate: true })}
+                >
+                  <SelectTrigger id="add-product-unit">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {UNITS.map((u) => (
-                      <SelectItem key={u} value={u}>{u}</SelectItem>
+                      <SelectItem key={u} value={u}>
+                        {u}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                {errors.unit && (
+                  <p className="text-xs text-brand-error mt-1">{errors.unit.message}</p>
+                )}
               </div>
             </div>
 
@@ -192,25 +196,36 @@ export default function AddProductPage() {
                 {...register("quantity", { valueAsNumber: true })}
               />
               <div>
-                <label className="block text-sm font-medium text-brand-text mb-1.5">
+                <label htmlFor="add-product-status" className="block text-sm font-medium text-brand-text mb-1.5">
                   Availability
                 </label>
-                <Select value={status} onValueChange={(v) => setValue("status", v as typeof status)}>
-                  <SelectTrigger>
+                <Select
+                  value={status}
+                  onValueChange={(v) =>
+                    setValue("status", v as typeof status, { shouldValidate: true })
+                  }
+                >
+                  <SelectTrigger id="add-product-status">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {STATUSES.map((s) => (
-                      <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
+                      <SelectItem key={s.value} value={s.value}>
+                        {s.label}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                {errors.status && (
+                  <p className="text-xs text-brand-error mt-1">{errors.status.message}</p>
+                )}
               </div>
             </div>
 
             <Input
               label="Harvest date"
               type="date"
+              error={errors.harvestDate?.message}
               {...register("harvestDate")}
             />
           </CardContent>
@@ -220,8 +235,8 @@ export default function AddProductPage() {
           <Button type="submit" className="flex-1" loading={loading}>
             Add Product
           </Button>
-          <Link href="/farmer/products">
-            <Button type="button" variant="outline">Cancel</Button>
+          <Link href="/farmer/products" className={buttonVariants({ variant: "outline" })}>
+            Cancel
           </Link>
         </div>
       </form>

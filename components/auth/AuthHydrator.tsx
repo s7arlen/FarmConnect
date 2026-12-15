@@ -2,13 +2,21 @@
 
 import { useEffect } from "react";
 import { useAuthStore } from "@/store/authStore";
+import { useLanguageStore } from "@/store/languageStore";
 
 /**
- * Automatically syncs the client-side Zustand auth store with the active server session.
- * Ensures OAuth users have their name, role, avatar, and ID hydrated on the client.
+ * Automatically syncs the client-side Zustand auth store with the active server session
+ * and keeps `<html lang>` synchronized with the selected UI language.
  */
 export function AuthHydrator() {
-  const { user, setUser } = useAuthStore();
+  const setUser = useAuthStore((s) => s.setUser);
+  const language = useLanguageStore((s) => s.language);
+
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.lang = language || "en";
+    }
+  }, [language]);
 
   useEffect(() => {
     let isMounted = true;
@@ -21,16 +29,29 @@ export function AuthHydrator() {
         if (res.ok) {
           const data = await res.json();
           if (data?.user) {
-            // Only update if different to prevent unnecessary re-renders
-            if (!user || user.id !== data.user.id || user.role !== data.user.role) {
+            const current = useAuthStore.getState().user;
+            if (
+              !current ||
+              current.id !== data.user.id ||
+              current.role !== data.user.role ||
+              current.name !== data.user.name ||
+              current.email !== data.user.email ||
+              current.avatar !== data.user.avatar ||
+              current.farmerId !== data.user.farmerId
+            ) {
               setUser({
                 id: data.user.id,
                 name: data.user.name,
                 email: data.user.email,
                 role: data.user.role,
                 avatar: data.user.avatar,
+                farmerId: data.user.farmerId,
               });
             }
+          }
+        } else if (res.status === 401 || res.status === 403 || res.status === 404) {
+          if (useAuthStore.getState().user) {
+            setUser(null);
           }
         }
       } catch {
@@ -43,7 +64,7 @@ export function AuthHydrator() {
     return () => {
       isMounted = false;
     };
-  }, [user, setUser]);
+  }, [setUser]);
 
   return null;
 }

@@ -1,12 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionFromRequest, requireRole } from "@/lib/auth";
-import { reviewSchema } from "@/lib/validations";
+import { requireRole } from "@/lib/auth";
+import { getVerifiedSession } from "@/lib/session-server";
+import { paginationQuerySchema, reviewSchema } from "@/lib/validations";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
-    const farmerId = searchParams.get("farmerId");
-    const productId = searchParams.get("productId");
+    const farmerId = searchParams.get("farmerId")?.slice(0, 100) || null;
+    const productId = searchParams.get("productId")?.slice(0, 100) || null;
+
+    const pagination = paginationQuerySchema.safeParse({
+      page: searchParams.get("page") ?? undefined,
+      limit: searchParams.get("limit") ?? undefined,
+    });
+    if (!pagination.success) {
+      return NextResponse.json(
+        { error: "Invalid pagination parameters" },
+        { status: 400 }
+      );
+    }
+    const { page, limit } = pagination.data;
 
     try {
       const { db } = await import("@/db");
@@ -28,26 +42,40 @@ export async function GET(request: NextRequest) {
         .from(reviews)
         .leftJoin(users, eq(reviews.buyerId, users.id))
         .where(conditions.length > 0 ? and(...conditions) : undefined)
-        .orderBy(desc(reviews.createdAt));
+        .orderBy(desc(reviews.createdAt))
+        .limit(limit)
+        .offset((page - 1) * limit);
 
-      return NextResponse.json({ reviews: rows });
+      return NextResponse.json({ reviews: rows, page, limit });
     } catch {
+      if (process.env.NODE_ENV === "production") {
+        return NextResponse.json({ error: "Failed to fetch reviews" }, { status: 503 });
+      }
       const { DEMO_REVIEWS } = await import("@/data/demo");
       let list = [...DEMO_REVIEWS];
       if (farmerId) list = list.filter((r) => r.farmerId === farmerId);
-      return NextResponse.json({ reviews: list });
+      return NextResponse.json({ reviews: list.slice(0, limit), page, limit });
     }
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Failed to fetch reviews" }, { status: 500 });
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await getSessionFromRequest(request);
+    const session = await getVerifiedSession(request);
     const { authorized, error } = requireRole(session, ["BUYER", "BULK_BUYER"]);
-    if (!authorized) {
+    if (!authorized || !session) {
       return NextResponse.json({ error }, { status: 403 });
+    }
+
+    const clientIp = getClientIp(request.headers);
+    const rateLimit = await checkRateLimit(`review_${session.userId}_${clientIp}`, 10, 15 * 60 * 1000);
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { error: "Too many review submissions. Please wait a moment." },
+        { status: 429 }
+      );
     }
 
     const body = await request.json();
@@ -65,25 +93,28 @@ export async function POST(request: NextRequest) {
     try {
       const { db } = await import("@/db");
       const { reviews, farmers, orders } = await import("@/db/schema");
-      const { eq, sql } = await import("drizzle-orm");
+      const { eq } = await import("drizzle-orm");
 
-      // Verify order exists and is completed
       const [order] = await db
         .select()
         .from(orders)
         .where(eq(orders.id, orderId));
 
       if (!order) {
-        return NextResponse.json(
-          { error: "Order not found" },
-          { status: 404 }
-        );
+        return NextResponse.json({ error: "Order not found" }, { status: 404 });
       }
 
-      if (order.buyerId !== session!.userId) {
+      if (order.buyerId !== session.userId) {
         return NextResponse.json(
           { error: "You can only submit reviews for your own orders" },
           { status: 403 }
+        );
+      }
+
+      if (order.farmerId !== farmerId) {
+        return NextResponse.json(
+          { error: "Farmer does not match the selected order" },
+          { status: 400 }
         );
       }
 
@@ -94,56 +125,61 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      const [newReview] = await db
-        .insert(reviews)
-        .values({
-          buyerId: session!.userId,
-          farmerId,
-          productId: productId || null,
-          orderId,
-          rating,
-          comment,
-        })
-        .returning();
+      const [newReview] = await db.transaction(async (tx) => {
+        const [inserted] = await tx
+          .insert(reviews)
+          .values({
+            buyerId: session.userId,
+            farmerId,
+            productId: productId || null,
+            orderId,
+            rating,
+            comment,
+          })
+          .returning();
 
-      // Recalculate average rating for farmer
-      const allFarmerReviews = await db
-        .select({ rating: reviews.rating })
-        .from(reviews)
-        .where(eq(reviews.farmerId, farmerId));
+        const allFarmerReviews = await tx
+          .select({ rating: reviews.rating })
+          .from(reviews)
+          .where(eq(reviews.farmerId, farmerId));
 
-      const totalRating = allFarmerReviews.reduce((sum, r) => sum + r.rating, 0);
-      const avgRating =
-        allFarmerReviews.length > 0
-          ? (totalRating / allFarmerReviews.length).toFixed(2)
-          : Number(rating || 5).toFixed(2);
+        const totalRating = allFarmerReviews.reduce((sum, r) => sum + r.rating, 0);
+        const avgRating =
+          allFarmerReviews.length > 0
+            ? (totalRating / allFarmerReviews.length).toFixed(2)
+            : Number(rating || 5).toFixed(2);
 
-      await db
-        .update(farmers)
-        .set({
-          rating: avgRating,
-          reviewCount: allFarmerReviews.length,
-          updatedAt: new Date(),
-        })
-        .where(eq(farmers.id, farmerId));
+        await tx
+          .update(farmers)
+          .set({
+            rating: avgRating,
+            reviewCount: allFarmerReviews.length,
+            updatedAt: new Date(),
+          })
+          .where(eq(farmers.id, farmerId));
+
+        return [inserted];
+      });
 
       return NextResponse.json({ review: newReview }, { status: 201 });
     } catch {
-      // Demo fallback
+      if (process.env.NODE_ENV === "production") {
+        return NextResponse.json({ error: "Failed to submit review" }, { status: 503 });
+      }
       return NextResponse.json(
         {
           review: {
             id: `review_${Date.now()}`,
             rating,
             comment,
-            buyerName: session!.name,
+            buyerName: session.name,
             createdAt: new Date(),
           },
         },
         { status: 201 }
       );
     }
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Failed to submit review" }, { status: 500 });
   }
 }

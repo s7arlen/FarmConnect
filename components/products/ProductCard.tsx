@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useCartStore } from "@/store/cartStore";
 import { useWishlistStore } from "@/store/wishlistStore";
+import { useMounted } from "@/lib/useMounted";
 import { formatCurrency, formatHarvestDate } from "@/lib/utils";
 import type { Product } from "@/types/product";
 import { cn } from "@/lib/utils";
@@ -25,15 +26,20 @@ export default function ProductCard({
   showFarmer = true,
   index = 0,
 }: ProductCardProps) {
+  const mounted = useMounted();
   const { addItem, removeItem, updateQuantity, getItemQuantity, isInCart } =
     useCartStore();
   const { toggleWishlist, isWishlisted } = useWishlistStore();
 
-  const inCart = isInCart(product.id);
-  const wishlisted = isWishlisted(product.id);
-  const qty = getItemQuantity(product.id);
-  const isHarvestedToday = product.harvestDate && isToday(new Date(product.harvestDate));
-  const isAvailable = product.status !== "UNAVAILABLE";
+  const inCart = mounted ? isInCart(product.id) : false;
+  const wishlisted = mounted ? isWishlisted(product.id) : false;
+  const qty = mounted ? getItemQuantity(product.id) : 0;
+  const isHarvestedToday = (() => {
+    if (!mounted || !product.harvestDate) return false;
+    const d = new Date(product.harvestDate);
+    return !Number.isNaN(d.getTime()) && isToday(d);
+  })();
+  const isAvailable = product.status !== "UNAVAILABLE" && product.quantity > 0;
   const [imgError, setImgError] = React.useState(false);
 
   return (
@@ -41,7 +47,7 @@ export default function ProductCard({
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, delay: index * 0.05 }}
-      className="group bg-white rounded-xl border border-brand-border overflow-hidden hover:shadow-md transition-shadow duration-200"
+      className="group h-full flex flex-col bg-white rounded-xl border border-brand-border overflow-hidden hover:shadow-md transition-shadow duration-200"
     >
       {/* Image */}
       <Link href={`/buyer/products/${product.id}`} className="block relative">
@@ -84,24 +90,31 @@ export default function ProductCard({
           {/* Actions & Badges */}
           <div className="absolute top-2 right-2 flex items-center gap-1.5">
             <button
+              type="button"
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
                 toggleWishlist(product);
               }}
               className={cn(
-                "w-7 h-7 rounded-full flex items-center justify-center transition-all shadow-sm",
+                "w-8 h-8 rounded-full flex items-center justify-center transition-all shadow-sm",
                 wishlisted
                   ? "bg-red-50 text-red-500 hover:bg-red-100"
-                  : "bg-white/80 backdrop-blur-sm text-brand-muted hover:text-red-500 hover:bg-white"
+                  : "bg-white/85 backdrop-blur-sm text-brand-muted hover:text-red-500 hover:bg-white"
               )}
               aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
+              aria-pressed={wishlisted}
             >
-              <Heart className={cn("w-4 h-4", wishlisted && "fill-current")} />
+              <Heart className={cn("w-4 h-4", wishlisted && "fill-current")} aria-hidden="true" />
             </button>
             {product.farmerVerified && (
-              <div className="w-6 h-6 rounded-full bg-brand-green flex items-center justify-center">
-                <CheckCircle className="w-3.5 h-3.5 text-white" />
+              <div
+                role="img"
+                aria-label="Verified Farmer"
+                title="Verified Farmer"
+                className="w-6 h-6 rounded-full bg-brand-green flex items-center justify-center"
+              >
+                <CheckCircle className="w-3.5 h-3.5 text-white" aria-hidden="true" />
               </div>
             )}
           </div>
@@ -109,7 +122,7 @@ export default function ProductCard({
       </Link>
 
       {/* Content */}
-      <div className="p-4">
+      <div className="p-4 flex-1 flex flex-col">
         <Link href={`/buyer/products/${product.id}`}>
           <h3 className="font-semibold text-brand-text text-base leading-tight mb-1 hover:text-brand-green transition-colors">
             {product.name}
@@ -123,7 +136,7 @@ export default function ProductCard({
           <span className="text-xs text-brand-muted">/ {product.unit}</span>
         </div>
 
-        {product.harvestDate && (
+        {mounted && product.harvestDate && (
           <p className="text-xs text-brand-muted mb-1">
             {formatHarvestDate(product.harvestDate)}
           </p>
@@ -144,7 +157,7 @@ export default function ProductCard({
         )}
 
         {/* Cart Controls */}
-        <div className="mt-3">
+        <div className="mt-auto pt-3">
           {!isAvailable ? (
             <Button variant="outline" size="sm" className="w-full" disabled>
               Unavailable
@@ -152,36 +165,39 @@ export default function ProductCard({
           ) : inCart ? (
             <div className="flex items-center gap-2">
               <button
+                type="button"
                 onClick={() => updateQuantity(product.id, qty - 1)}
-                className="w-8 h-8 rounded-lg border border-brand-border flex items-center justify-center hover:bg-brand-light transition-colors"
-                aria-label="Decrease quantity"
+                className="w-9 h-9 rounded-lg border border-brand-border flex items-center justify-center hover:bg-brand-light transition-colors"
+                aria-label={`Decrease quantity of ${product.name}`}
               >
-                <Minus className="w-3.5 h-3.5" />
+                <Minus className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
               <span className="flex-1 text-center text-sm font-semibold text-brand-text">
                 {qty} {product.unit}
               </span>
               <button
+                type="button"
                 onClick={() => addItem(product, 1)}
                 disabled={qty >= product.quantity}
                 className={cn(
-                  "w-8 h-8 rounded-lg border border-brand-border flex items-center justify-center transition-colors",
+                  "w-9 h-9 rounded-lg border border-brand-border flex items-center justify-center transition-colors",
                   qty >= product.quantity
                     ? "opacity-40 cursor-not-allowed"
                     : "hover:bg-brand-light"
                 )}
-                aria-label="Increase quantity"
+                aria-label={`Increase quantity of ${product.name}`}
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </div>
           ) : (
             <Button
+              type="button"
               size="sm"
               className="w-full gap-1.5"
               onClick={() => addItem(product, 1)}
             >
-              <ShoppingCart className="w-3.5 h-3.5" />
+              <ShoppingCart className="w-3.5 h-3.5" aria-hidden="true" />
               Add
             </Button>
           )}

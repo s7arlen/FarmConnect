@@ -14,26 +14,33 @@ export function formatCurrency(amount: number): string {
   }).format(amount);
 }
 
-export function formatDate(date: Date | string): string {
+function toValidDate(date: Date | string | undefined): Date | null {
+  if (!date) return null;
   const d = typeof date === "string" ? new Date(date) : date;
-  return format(d, "dd MMM yyyy");
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+export function formatDate(date: Date | string): string {
+  const d = toValidDate(date);
+  return d ? format(d, "dd MMM yyyy") : "—";
 }
 
 export function formatDateTime(date: Date | string): string {
-  const d = typeof date === "string" ? new Date(date) : date;
-  return format(d, "dd MMM yyyy, hh:mm a");
+  const d = toValidDate(date);
+  return d ? format(d, "dd MMM yyyy, hh:mm a") : "—";
 }
 
 export function formatRelativeTime(date: Date | string): string {
-  const d = typeof date === "string" ? new Date(date) : date;
+  const d = toValidDate(date);
+  if (!d) return "—";
   if (isToday(d)) return `Today, ${format(d, "hh:mm a")}`;
   if (isYesterday(d)) return `Yesterday, ${format(d, "hh:mm a")}`;
   return formatDistanceToNow(d, { addSuffix: true });
 }
 
 export function formatHarvestDate(date: Date | string | undefined): string {
-  if (!date) return "Unknown";
-  const d = typeof date === "string" ? new Date(date) : date;
+  const d = toValidDate(date);
+  if (!d) return "Unknown";
   if (isToday(d)) return "Harvested Today";
   if (isYesterday(d)) return "Harvested Yesterday";
   return `Harvested ${format(d, "dd MMM")}`;
@@ -48,8 +55,12 @@ export function slugify(text: string): string {
 }
 
 export function getInitials(name: string): string {
-  return name
-    .split(" ")
+  const parts = (name || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return "U";
+  return parts
     .map((n) => n[0])
     .join("")
     .toUpperCase()
@@ -107,18 +118,33 @@ export function getOrderStatusColor(status: string): string {
 }
 
 export function validateImageFile(file: File): { valid: boolean; error?: string } {
-  const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/avif"];
-  const maxSize = 5 * 1024 * 1024; // 5MB
+  const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"];
+  const maxSize = 10 * 1024 * 1024; // 10MB
 
   if (!allowedTypes.includes(file.type)) {
-    return { valid: false, error: "Only JPEG, PNG, WebP, or AVIF images are allowed." };
+    return { valid: false, error: "Only JPEG, PNG, WebP, GIF, or AVIF images are allowed." };
   }
 
   if (file.size > maxSize) {
-    return { valid: false, error: "Image must be smaller than 5MB." };
+    return { valid: false, error: "Image must be smaller than 10MB." };
   }
 
   return { valid: true };
+}
+
+/**
+ * Longest-prefix route match so sibling routes like /farmer/products and /farmer/products/add
+ * do not both highlight at the same time.
+ */
+export function findActiveNavHref(pathname: string, hrefs: string[]): string | undefined {
+  let bestMatch: string | undefined;
+  for (const href of hrefs) {
+    const matches = pathname === href || (href !== "/" && pathname.startsWith(href + "/"));
+    if (matches && (!bestMatch || href.length > bestMatch.length)) {
+      bestMatch = href;
+    }
+  }
+  return bestMatch;
 }
 
 export function getNextOrderStatuses(current: string): string[] {
@@ -132,4 +158,32 @@ export function getNextOrderStatuses(current: string): string[] {
     CANCELLED: [],
   };
   return transitions[current] || [];
+}
+
+/**
+ * Validates that a redirect target is strictly an internal app path (blocks //evil.com and external URLs).
+ */
+export function sanitizeInternalRedirect(
+  target: string | null | undefined,
+  fallback: string = "/"
+): string {
+  if (!target || typeof target !== "string") return fallback;
+  const trimmed = target.trim();
+  if (
+    !trimmed.startsWith("/") ||
+    trimmed.startsWith("//") ||
+    trimmed.includes("\\") ||
+    /[\r\n\0]/.test(trimmed)
+  ) {
+    return fallback;
+  }
+  try {
+    const parsed = new URL(trimmed, "https://internal.local");
+    if (parsed.origin !== "https://internal.local") {
+      return fallback;
+    }
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return fallback;
+  }
 }

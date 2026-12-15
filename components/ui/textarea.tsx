@@ -9,7 +9,8 @@ export interface TextareaProps
 
 const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
   ({ className, label, error, id, ...props }, ref) => {
-    const textareaId = id || props.name;
+    const generatedId = React.useId();
+    const textareaId = id || props.name || generatedId;
     return (
       <div className="w-full">
         {label && (

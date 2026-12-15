@@ -3,12 +3,14 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowLeft, ArrowRight, Mail, Leaf, Loader2, CheckCircle2, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Mail, Loader2, CheckCircle2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { BrandLogo } from "@/components/shared/BrandLogo";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
+  const [website, setWebsite] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -28,7 +30,7 @@ export default function ForgotPasswordPage() {
       const response = await fetch("/api/auth/forgot-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: cleanEmail }),
+        body: JSON.stringify({ email: cleanEmail, website }),
       });
 
       const data = await response.json();
@@ -72,9 +74,7 @@ export default function ForgotPasswordPage() {
         {/* Top Brand Logo */}
         <div className="relative z-10 flex items-center justify-between">
           <Link href="/" className="inline-flex items-center gap-2.5 group">
-            <div className="w-10 h-10 bg-[#53832F] rounded-xl flex items-center justify-center shadow-md group-hover:scale-105 transition-transform">
-              <Leaf className="w-5 h-5 text-white stroke-[2.2]" />
-            </div>
+            <BrandLogo size="lg" className="shadow-md group-hover:scale-105 transition-transform" />
             <span className="font-extrabold text-2xl tracking-tight text-white drop-shadow-sm">
               FarmConnect
             </span>
@@ -82,17 +82,17 @@ export default function ForgotPasswordPage() {
 
           <Link
             href="/login"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/80 hover:text-white px-3 py-1.5 rounded-lg bg-white/10 backdrop-blur-xs transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/80 hover:text-white px-3 py-1.5 rounded-lg bg-white/10 backdrop-blur-sm transition-colors"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Login</span>
           </Link>
         </div>
 
         {/* Hero Narrative */}
         <div className="relative z-10 max-w-lg mb-8">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#53832F]/30 text-[#D6F0C7] text-xs font-bold uppercase tracking-wider mb-4 border border-[#53832F]/40 backdrop-blur-xs">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#D6F0C7]" />
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#53832F]/30 text-[#D6F0C7] text-xs font-bold uppercase tracking-wider mb-4 border border-[#53832F]/40 backdrop-blur-sm">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#D6F0C7]" aria-hidden="true" />
             <span>Account Security</span>
           </div>
 
@@ -100,7 +100,7 @@ export default function ForgotPasswordPage() {
             Reset your password.
           </h2>
 
-          <p className="text-base text-white/90 leading-relaxed drop-shadow-xs font-medium">
+          <p className="text-base text-white/90 leading-relaxed drop-shadow-sm font-medium">
             Enter your registered email address and we&apos;ll send you secure instructions to recover your account.
           </p>
         </div>
@@ -132,9 +132,7 @@ export default function ForgotPasswordPage() {
           {/* Mobile Top Bar */}
           <div className="relative z-10 flex items-center justify-between">
             <Link href="/" className="flex items-center gap-2 group">
-              <div className="w-8 h-8 bg-[#53832F] rounded-xl flex items-center justify-center shadow-xs">
-                <Leaf className="w-4 h-4 text-white stroke-[2.2]" />
-              </div>
+              <BrandLogo size="sm" />
               <span className="font-extrabold text-base tracking-tight text-white drop-shadow-sm">
                 FarmConnect
               </span>
@@ -142,9 +140,9 @@ export default function ForgotPasswordPage() {
 
             <Link
               href="/login"
-              className="inline-flex items-center gap-1 text-xs font-bold text-white px-2.5 py-1 rounded-full bg-black/25 backdrop-blur-xs border border-white/20 hover:bg-black/40 transition-colors"
+              className="inline-flex items-center gap-1 text-xs font-bold text-white px-2.5 py-1 rounded-full bg-black/25 backdrop-blur-sm border border-white/20 hover:bg-black/40 transition-colors"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Login</span>
             </Link>
           </div>
@@ -153,7 +151,7 @@ export default function ForgotPasswordPage() {
             <h1 className="text-3xl font-black text-white leading-tight tracking-tight drop-shadow-md">
               Reset Password
             </h1>
-            <p className="text-xs text-white/95 font-medium leading-relaxed max-w-[280px] mt-1 drop-shadow-xs">
+            <p className="text-xs text-white/95 font-medium leading-relaxed max-w-[280px] mt-1 drop-shadow-sm">
               Recover access to your local farm marketplace.
             </p>
           </div>
@@ -165,13 +163,14 @@ export default function ForgotPasswordPage() {
             viewBox="0 0 500 40"
             preserveAspectRatio="none"
             className="w-full h-7 text-[#F2F6EC] fill-current"
+            aria-hidden="true"
           >
             <path d="M0,20 C140,42 340,0 500,24 L500,40 L0,40 Z" />
           </svg>
         </div>
 
         {/* Content */}
-        <div className="flex-1 px-5 sm:px-8 lg:px-16 py-8 max-w-lg mx-auto w-full flex flex-col justify-center">
+        <div className="my-auto px-5 sm:px-8 lg:px-16 py-8 max-w-lg mx-auto w-full">
           
           <div className="hidden lg:block mb-8">
             <h1 className="text-3xl font-black text-[#202A20] tracking-tight">
@@ -231,25 +230,40 @@ export default function ForgotPasswordPage() {
               )}
 
               <div>
-                <label className="block text-xs font-bold text-[#202A20] mb-1.5">
+                <label htmlFor="forgot-email" className="block text-xs font-bold text-[#202A20] mb-1.5">
                   Email Address
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-brand-muted">
-                    <Mail className="w-4 h-4" />
+                    <Mail className="w-4 h-4" aria-hidden="true" />
                   </div>
                   <input
+                    id="forgot-email"
                     type="email"
+                    autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="Enter your registered email"
+                    aria-invalid={!!errorMessage}
                     className={cn(
-                      "w-full h-12 pl-10 pr-4 rounded-xl bg-white border text-sm text-[#202A20] placeholder:text-brand-muted/70 focus:outline-hidden focus:ring-2 focus:ring-[#53832F] transition-all",
+                      "w-full h-12 pl-10 pr-4 rounded-xl bg-white border text-sm text-[#202A20] placeholder:text-brand-muted/70 focus:outline-none focus:ring-2 focus:ring-[#53832F] transition-all",
                       errorMessage ? "border-red-500" : "border-[#DCE5D5]"
                     )}
                   />
                 </div>
               </div>
+
+              {/* Honeypot anti-bot field */}
+              <input
+                type="text"
+                name="website"
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                className="sr-only"
+              />
 
               <div className="pt-2">
                 <button
@@ -296,12 +310,6 @@ export default function ForgotPasswordPage() {
           </div>
 
         </div>
-
-        {/* Mobile Home Bar Padding */}
-        <div className="lg:hidden pb-3 pt-2 flex justify-center">
-          <div className="w-32 h-1 rounded-full bg-black/75" />
-        </div>
-
       </div>
     </div>
   );

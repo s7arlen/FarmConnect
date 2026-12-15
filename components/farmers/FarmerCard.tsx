@@ -6,7 +6,7 @@ import Image from "next/image";
 import { motion } from "framer-motion";
 import { MapPin, CheckCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import StarRating from "@/components/shared/StarRating";
 import { getInitials } from "@/lib/utils";
 import type { Farmer } from "@/types/farmer";
@@ -26,10 +26,10 @@ export default function FarmerCard({ farmer, products, index = 0 }: FarmerCardPr
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, delay: index * 0.05 }}
-      className="group bg-white rounded-xl border border-brand-border overflow-hidden hover:shadow-md transition-shadow duration-200"
+      className="group h-full flex flex-col bg-white rounded-xl border border-brand-border overflow-hidden hover:shadow-md transition-shadow duration-200"
     >
       {/* Cover Image */}
-      <div className="relative h-32 bg-brand-light overflow-hidden">
+      <div className="relative z-0 h-32 bg-brand-light overflow-hidden">
         {farmer.coverImage && !coverError ? (
           <Image
             src={farmer.coverImage}
@@ -45,17 +45,17 @@ export default function FarmerCard({ farmer, products, index = 0 }: FarmerCardPr
       </div>
 
       {/* Profile */}
-      <div className="px-4 pb-4">
+      <div className="relative z-10 px-4 pb-4 flex-1 flex flex-col">
         {/* Avatar */}
         <div className="flex items-end justify-between -mt-8 mb-3">
-          <div className="w-14 h-14 rounded-xl border-2 border-white shadow-sm overflow-hidden bg-brand-light flex-shrink-0">
+          <div className="w-14 h-14 rounded-xl border-2 border-white shadow-md overflow-hidden bg-brand-light flex-shrink-0">
             {farmer.profileImage && !avatarError ? (
               <Image
                 src={farmer.profileImage}
                 alt={farmer.ownerName || farmer.farmName}
                 width={56}
                 height={56}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover object-top"
                 onError={() => setAvatarError(true)}
               />
             ) : (
@@ -100,9 +100,9 @@ export default function FarmerCard({ farmer, products, index = 0 }: FarmerCardPr
 
         {products && products.length > 0 && (
           <div className="flex flex-wrap gap-1 mt-3">
-            {products.slice(0, 3).map((p) => (
+            {products.slice(0, 3).map((p, idx) => (
               <span
-                key={p}
+                key={`${p}-${idx}`}
                 className="text-[10px] bg-brand-light text-brand-green px-2 py-0.5 rounded-full"
               >
                 {p}
@@ -116,11 +116,14 @@ export default function FarmerCard({ farmer, products, index = 0 }: FarmerCardPr
           </div>
         )}
 
-        <Link href={`/buyer/farmers/${farmer.id}`} className="block mt-3">
-          <Button variant="outline" size="sm" className="w-full">
+        <div className="mt-auto pt-3">
+          <Link
+            href={`/buyer/farmers/${farmer.id}`}
+            className={buttonVariants({ variant: "outline", size: "sm", className: "w-full" })}
+          >
             View Farm
-          </Button>
-        </Link>
+          </Link>
+        </div>
       </div>
     </motion.div>
   );

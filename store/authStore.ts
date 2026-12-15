@@ -13,20 +13,37 @@ interface AuthUser {
 
 interface AuthState {
   user: AuthUser | null;
-  isLoading: boolean;
   setUser: (user: AuthUser | null) => void;
-  setLoading: (loading: boolean) => void;
   logout: () => void;
+}
+
+export function clearClientSessionCaches() {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem("farmconnect-auth");
+  localStorage.removeItem("farmconnect-cart");
+  localStorage.removeItem("farmconnect-wishlist");
+  localStorage.removeItem("recent_orders");
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith("order_")) {
+        localStorage.removeItem(key);
+      }
+    }
+  } catch {
+    // Ignore storage enumeration issues
+  }
 }
 
 export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
       user: null,
-      isLoading: false,
       setUser: (user) => set({ user }),
-      setLoading: (isLoading) => set({ isLoading }),
-      logout: () => set({ user: null }),
+      logout: () => {
+        set({ user: null });
+        clearClientSessionCaches();
+      },
     }),
     {
       name: "farmconnect-auth",

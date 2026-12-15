@@ -24,8 +24,9 @@ import {
 import { loginSchema, type LoginInput } from "@/lib/validations";
 import { useAuthStore } from "@/store/authStore";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
+import { cn, sanitizeInternalRedirect } from "@/lib/utils";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
+import { BrandLogo } from "@/components/shared/BrandLogo";
 
 function LoginForm() {
   const router = useRouter();
@@ -34,7 +35,6 @@ function LoginForm() {
   const setUser = useAuthStore((s) => s.setUser);
 
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -106,7 +106,7 @@ function LoginForm() {
       };
 
       const defaultDestination = roleRoutes[result.user.role] || "/buyer/dashboard";
-      const targetDestination = from && from.startsWith("/") ? from : defaultDestination;
+      const targetDestination = sanitizeInternalRedirect(from, defaultDestination);
 
       router.push(targetDestination);
     } catch {
@@ -147,9 +147,7 @@ function LoginForm() {
         {/* Top Brand Logo */}
         <div className="relative z-10 flex items-center justify-between">
           <Link href="/" className="inline-flex items-center gap-2.5 group">
-            <div className="w-10 h-10 bg-[#53832F] rounded-xl flex items-center justify-center shadow-md group-hover:scale-105 transition-transform">
-              <Leaf className="w-5 h-5 text-white stroke-[2.2]" />
-            </div>
+            <BrandLogo size="lg" className="shadow-md group-hover:scale-105 transition-transform" />
             <span className="font-extrabold text-2xl tracking-tight text-white drop-shadow-sm">
               FarmConnect
             </span>
@@ -157,17 +155,17 @@ function LoginForm() {
 
           <Link
             href="/get-started"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/80 hover:text-white px-3 py-1.5 rounded-lg bg-white/10 backdrop-blur-xs transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/80 hover:text-white px-3 py-1.5 rounded-lg bg-white/10 backdrop-blur-sm transition-colors"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Welcome</span>
           </Link>
         </div>
 
         {/* Hero Narrative */}
         <div className="relative z-10 max-w-lg mb-8">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#53832F]/30 text-[#D6F0C7] text-xs font-bold uppercase tracking-wider mb-4 border border-[#53832F]/40 backdrop-blur-xs">
-            <Leaf className="w-3.5 h-3.5 text-[#D6F0C7] stroke-[2.2]" />
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#53832F]/30 text-[#D6F0C7] text-xs font-bold uppercase tracking-wider mb-4 border border-[#53832F]/40 backdrop-blur-sm">
+            <Leaf className="w-3.5 h-3.5 text-[#D6F0C7] stroke-[2.2]" aria-hidden="true" />
             <span>Direct Marketplace</span>
           </div>
 
@@ -175,7 +173,7 @@ function LoginForm() {
             Welcome back to your local food community.
           </h2>
 
-          <p className="text-base text-white/90 leading-relaxed drop-shadow-xs font-medium mb-8">
+          <p className="text-base text-white/90 leading-relaxed drop-shadow-sm font-medium mb-8">
             Connect directly with verified local farmers, track harvests in real-time, and bring fresh, seasonal produce to your table.
           </p>
 
@@ -223,9 +221,7 @@ function LoginForm() {
           {/* Floating Mobile Top Bar */}
           <div className="relative z-10 flex items-center justify-between">
             <Link href="/" className="flex items-center gap-2 group">
-              <div className="w-8 h-8 bg-[#53832F] rounded-xl flex items-center justify-center shadow-xs">
-                <Leaf className="w-4 h-4 text-white stroke-[2.2]" />
-              </div>
+              <BrandLogo size="sm" />
               <span className="font-extrabold text-base tracking-tight text-white drop-shadow-sm">
                 FarmConnect
               </span>
@@ -233,9 +229,9 @@ function LoginForm() {
 
             <Link
               href="/get-started"
-              className="inline-flex items-center gap-1 text-xs font-bold text-white px-2.5 py-1 rounded-full bg-black/30 backdrop-blur-xs border border-white/20 hover:bg-black/50 transition-colors"
+              className="inline-flex items-center gap-1 text-xs font-bold text-white px-2.5 py-1 rounded-full bg-black/30 backdrop-blur-sm border border-white/20 hover:bg-black/50 transition-colors"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Back</span>
             </Link>
           </div>
@@ -245,7 +241,7 @@ function LoginForm() {
             <h1 className="text-[30px] font-black text-white leading-tight tracking-tight drop-shadow-md">
               Welcome back!
             </h1>
-            <p className="text-xs text-white/95 font-medium leading-relaxed max-w-[280px] mt-1 drop-shadow-xs">
+            <p className="text-xs text-white/95 font-medium leading-relaxed max-w-[280px] mt-1 drop-shadow-sm">
               Your local farm marketplace is just a step away.
             </p>
           </div>
@@ -257,13 +253,14 @@ function LoginForm() {
             viewBox="0 0 500 40"
             preserveAspectRatio="none"
             className="w-full h-7 text-[#F2F6EC] fill-current"
+            aria-hidden="true"
           >
             <path d="M0,20 C140,42 340,0 500,24 L500,40 L0,40 Z" />
           </svg>
         </div>
 
         {/* LOGIN FORM SECTION */}
-        <div className="flex-1 flex flex-col justify-center px-5 sm:px-8 lg:px-16 py-6 max-w-[460px] mx-auto w-full">
+        <div className="my-auto px-5 sm:px-8 lg:px-16 py-6 max-w-[460px] mx-auto w-full">
           
           {/* Desktop Top Sub-Header */}
           <div className="hidden lg:flex items-center justify-between mb-8">
@@ -302,25 +299,29 @@ function LoginForm() {
             
             {/* Field 1: Email / Phone */}
             <div>
-              <label className="block text-xs font-bold text-[#202A20] mb-1.5">
+              <label htmlFor="login-email" className="block text-xs font-bold text-[#202A20] mb-1.5">
                 Email address or phone number
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-brand-muted">
-                  <Mail className="w-4 h-4" />
+                  <Mail className="w-4 h-4" aria-hidden="true" />
                 </div>
                 <input
+                  id="login-email"
                   type="text"
+                  autoComplete="username"
                   placeholder="Enter your email or phone number"
+                  aria-invalid={!!errors.email}
+                  aria-describedby={errors.email ? "login-email-error" : undefined}
                   {...register("email")}
                   className={cn(
-                    "w-full h-12 pl-10 pr-4 rounded-xl bg-white border text-sm text-[#202A20] placeholder:text-brand-muted/70 focus:outline-hidden focus:ring-2 focus:ring-[#53832F] transition-all",
+                    "w-full h-12 pl-10 pr-4 rounded-xl bg-white border text-sm text-[#202A20] placeholder:text-brand-muted/70 focus:outline-none focus:ring-2 focus:ring-[#53832F] transition-all",
                     errors.email ? "border-red-500" : "border-[#DCE5D5]"
                   )}
                 />
               </div>
               {errors.email && (
-                <p className="text-[11px] font-semibold text-red-600 mt-1">
+                <p id="login-email-error" className="text-[11px] font-semibold text-red-600 mt-1">
                   {errors.email.message}
                 </p>
               )}
@@ -328,19 +329,23 @@ function LoginForm() {
 
             {/* Field 2: Password with Show/Hide */}
             <div>
-              <label className="block text-xs font-bold text-[#202A20] mb-1.5">
+              <label htmlFor="login-password" className="block text-xs font-bold text-[#202A20] mb-1.5">
                 Password
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-brand-muted">
-                  <Lock className="w-4 h-4" />
+                  <Lock className="w-4 h-4" aria-hidden="true" />
                 </div>
                 <input
+                  id="login-password"
                   type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
                   placeholder="Enter your password"
+                  aria-invalid={!!errors.password}
+                  aria-describedby={errors.password ? "login-password-error" : undefined}
                   {...register("password")}
                   className={cn(
-                    "w-full h-12 pl-10 pr-11 rounded-xl bg-white border text-sm text-[#202A20] placeholder:text-brand-muted/70 focus:outline-hidden focus:ring-2 focus:ring-[#53832F] transition-all",
+                    "w-full h-12 pl-10 pr-11 rounded-xl bg-white border text-sm text-[#202A20] placeholder:text-brand-muted/70 focus:outline-none focus:ring-2 focus:ring-[#53832F] transition-all",
                     errors.password ? "border-red-500" : "border-[#DCE5D5]"
                   )}
                 />
@@ -349,35 +354,24 @@ function LoginForm() {
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-brand-muted hover:text-[#202A20] transition-colors"
                   aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
                 >
                   {showPassword ? (
-                    <EyeOff className="w-4 h-4" />
+                    <EyeOff className="w-4 h-4" aria-hidden="true" />
                   ) : (
-                    <Eye className="w-4 h-4" />
+                    <Eye className="w-4 h-4" aria-hidden="true" />
                   )}
                 </button>
               </div>
               {errors.password && (
-                <p className="text-[11px] font-semibold text-red-600 mt-1">
+                <p id="login-password-error" className="text-[11px] font-semibold text-red-600 mt-1">
                   {errors.password.message}
                 </p>
               )}
             </div>
 
-            {/* Remember Me & Forgot Password */}
-            <div className="flex items-center justify-between pt-1">
-              <label className="flex items-center gap-2 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-4 h-4 rounded border-brand-border text-[#53832F] focus:ring-[#53832F] accent-[#53832F]"
-                />
-                <span className="text-xs font-semibold text-brand-muted hover:text-[#202A20] transition-colors">
-                  Remember me
-                </span>
-              </label>
-
+            {/* Forgot Password */}
+            <div className="flex items-center justify-end pt-1">
               <Link
                 href="/forgot-password"
                 className="text-xs font-bold text-[#53832F] hover:text-[#3B621E] hover:underline transition-colors"
@@ -420,40 +414,40 @@ function LoginForm() {
             </div>
           </div>
 
-          <GoogleSignInButton returnTo={from || undefined} />
+          <GoogleSignInButton returnTo={sanitizeInternalRedirect(from, "") || undefined} />
 
-          {/* STREAMLINED MINIMAL DEMO ACCOUNTS BAR */}
-          <div className="mt-6 pt-4 border-t border-[#DCE5D5]">
-            <div className="flex items-center justify-between mb-2.5">
-              <span className="text-[11px] font-bold text-[#202A20] uppercase tracking-wider flex items-center gap-1.5">
-                <Leaf className="w-3.5 h-3.5 text-[#53832F] stroke-[2.2]" />
-                Demo Logins
-              </span>
-              <span className="text-[10px] text-brand-muted font-medium">Password: Demo@1234</span>
-            </div>
+          {/* STREAMLINED MINIMAL DEMO ACCOUNTS BAR (Development Only, No Admin) */}
+          {process.env.NODE_ENV !== "production" && (
+            <div className="mt-6 pt-4 border-t border-[#DCE5D5]">
+              <div className="flex items-center justify-between mb-2.5">
+                <span className="text-[11px] font-bold text-[#202A20] uppercase tracking-wider flex items-center gap-1.5">
+                  <Leaf className="w-3.5 h-3.5 text-[#53832F] stroke-[2.2]" />
+                  Demo Logins
+                </span>
+                <span className="text-[10px] text-brand-muted font-medium">Password: Demo@1234</span>
+              </div>
 
-            {/* 4 Sleek Horizontal Role Chips */}
-            <div className="grid grid-cols-4 gap-1.5">
-              {[
-                { role: "Buyer", email: "buyer@demo.com", Icon: ShoppingCart },
-                { role: "Farmer", email: "farmer@demo.com", Icon: Tractor },
-                { role: "Bulk", email: "bulk@demo.com", Icon: Building2 },
-                { role: "Admin", email: "admin@demo.com", Icon: ShieldCheck },
-              ].map(({ role, email, Icon }) => (
-                <button
-                  key={role}
-                  type="button"
-                  onClick={() => fillDemo(email)}
-                  className="py-2 px-1 rounded-xl bg-white hover:bg-[#EAF3E4] border border-[#DCE5D5] hover:border-[#53832F]/50 text-center transition-all cursor-pointer shadow-2xs group flex flex-col items-center justify-center"
-                >
-                  <Icon className="w-4 h-4 text-[#4D8337] group-hover:scale-110 transition-transform mb-1 stroke-[2]" />
-                  <span className="text-[11px] font-bold text-[#202A20] group-hover:text-[#53832F] block leading-tight">
-                    {role}
-                  </span>
-                </button>
-              ))}
+              <div className="grid grid-cols-3 gap-1.5">
+                {[
+                  { role: "Buyer", email: "buyer@demo.com", Icon: ShoppingCart },
+                  { role: "Farmer", email: "farmer@demo.com", Icon: Tractor },
+                  { role: "Bulk", email: "bulk@demo.com", Icon: Building2 },
+                ].map(({ role, email, Icon }) => (
+                  <button
+                    key={role}
+                    type="button"
+                    onClick={() => fillDemo(email)}
+                    className="py-2 px-1 rounded-xl bg-white hover:bg-[#EAF3E4] border border-[#DCE5D5] hover:border-[#53832F]/50 text-center transition-all cursor-pointer shadow-sm group flex flex-col items-center justify-center"
+                  >
+                    <Icon className="w-4 h-4 text-[#4D8337] group-hover:scale-110 transition-transform mb-1 stroke-[2]" />
+                    <span className="text-[11px] font-bold text-[#202A20] group-hover:text-[#53832F] block leading-tight">
+                      {role}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Footer Navigation */}
           <div className="mt-6 pt-5 border-t border-[#DCE5D5] text-center space-y-2.5">

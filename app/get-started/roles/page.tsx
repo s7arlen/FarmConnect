@@ -10,10 +10,10 @@ import {
   Tractor,
   Building2,
   CheckCircle2,
-  Leaf,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { BrandLogo } from "@/components/shared/BrandLogo";
 
 const ROLES = [
   {
@@ -68,7 +68,7 @@ export default function RoleSelectionPage() {
     <div className="min-h-screen min-h-[100dvh] bg-[#F2F6EC] flex items-center justify-center p-0 sm:p-4 lg:p-6 py-0 sm:py-6 selection:bg-[#53832F] selection:text-white">
       
       {/* Mobile-App Device Frame (Full Bleed on Mobile, Centered Card on Desktop) */}
-      <div className="w-full sm:max-w-[430px] bg-white sm:rounded-[36px] shadow-xl sm:border sm:border-[#DCE5D5] flex flex-col min-h-[100dvh] sm:min-h-0 sm:max-h-[92vh] justify-between overflow-hidden">
+      <div className="w-full sm:max-w-[430px] bg-white sm:rounded-[36px] shadow-xl sm:border sm:border-[#DCE5D5] flex flex-col min-h-[100dvh] sm:min-h-0 justify-between overflow-hidden">
         
         {/* =====================================================================
             TOP APP HEADER
@@ -79,14 +79,12 @@ export default function RoleSelectionPage() {
             className="w-9 h-9 rounded-full bg-[#F2F6EC] hover:bg-[#E3EFE0] active:scale-95 flex items-center justify-center text-[#202A20] transition-all"
             aria-label="Back to welcome page"
           >
-            <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
+            <ArrowLeft className="w-4 h-4 stroke-[2.2]" aria-hidden="true" />
           </Link>
 
           {/* Centered Brand Mark */}
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 bg-[#53832F] rounded-xl flex items-center justify-center shadow-xs">
-              <Leaf className="w-4 h-4 text-white stroke-[2.2]" />
-            </div>
+            <BrandLogo size="xs" className="rounded-xl" />
             <span className="font-extrabold text-base tracking-tight text-[#202A20]">
               FarmConnect
             </span>
@@ -101,9 +99,9 @@ export default function RoleSelectionPage() {
         </header>
 
         {/* =====================================================================
-            MAIN CONTENT AREA (Minimal & Zero-Scroll Layout)
+            MAIN CONTENT AREA
         ===================================================================== */}
-        <main className="flex-1 px-5 py-5 flex flex-col justify-between overflow-y-auto">
+        <main className="flex-1 px-5 py-5 flex flex-col justify-between">
           
           {/* Title & One-liner Subtitle */}
           <div>
@@ -124,20 +122,23 @@ export default function RoleSelectionPage() {
             </motion.div>
 
             {/* The 3 Minimal Role Cards */}
-            <div className="mt-5 space-y-3">
+            <div className="mt-5 space-y-3" role="radiogroup" aria-label="Choose your account type">
               {ROLES.map((role) => {
                 const Icon = role.icon;
                 const isSelected = selectedRole === role.id;
 
                 return (
-                  <motion.div
+                  <motion.button
                     key={role.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
                     onClick={() => setSelectedRole(role.id)}
                     whileTap={{ scale: 0.985 }}
                     className={cn(
-                      "p-3.5 sm:p-4 rounded-2xl border-2 transition-all cursor-pointer select-none flex items-center justify-between gap-3.5",
+                      "w-full text-left p-3.5 sm:p-4 rounded-2xl border-2 transition-all cursor-pointer select-none flex items-center justify-between gap-3.5",
                       isSelected
-                        ? "border-[#53832F] bg-[#F1F7EC] shadow-xs"
+                        ? "border-[#53832F] bg-[#F1F7EC] shadow-sm"
                         : "border-[#E4EDE1] bg-white hover:border-[#D0E2CA] hover:bg-[#FAFDF9]"
                     )}
                   >
@@ -145,25 +146,25 @@ export default function RoleSelectionPage() {
                     <div className="flex items-center gap-3.5 flex-1 min-w-0">
                       <div
                         className={cn(
-                          "w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 transition-colors shadow-2xs",
+                          "w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 transition-colors shadow-sm",
                           isSelected
                             ? "bg-[#53832F] text-white"
                             : "bg-[#EAF3E4] text-[#4D8337]"
                         )}
                       >
-                        <Icon className="w-5 h-5 stroke-[2.2]" />
+                        <Icon className="w-5 h-5 stroke-[2.2]" aria-hidden="true" />
                       </div>
 
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-0.5">
-                          <h3
+                          <h2
                             className={cn(
                               "text-sm font-extrabold tracking-tight truncate",
                               isSelected ? "text-[#1C3317]" : "text-[#202A20]"
                             )}
                           >
                             {role.title}
-                          </h3>
+                          </h2>
                         </div>
                         <p className="text-[11px] sm:text-xs text-brand-muted leading-snug line-clamp-2">
                           {role.subtitle}
@@ -173,6 +174,7 @@ export default function RoleSelectionPage() {
 
                     {/* Right: Sleek Radio Check Indicator */}
                     <div
+                      aria-hidden="true"
                       className={cn(
                         "w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-all",
                         isSelected
@@ -184,7 +186,7 @@ export default function RoleSelectionPage() {
                         <CheckCircle2 className="w-3.5 h-3.5 fill-current stroke-white stroke-[2.5]" />
                       )}
                     </div>
-                  </motion.div>
+                  </motion.button>
                 );
               })}
             </div>

@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ClipboardList, ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import EmptyState from "@/components/shared/EmptyState";
+import { PageLoader } from "@/components/shared/LoadingSpinner";
+import { useAuthStore } from "@/store/authStore";
 import { DEMO_ORDERS } from "@/data/demo";
 import {
   formatCurrency,
@@ -14,27 +15,49 @@ import {
   getOrderStatusLabel,
   getOrderStatusColor,
 } from "@/lib/utils";
+import { toast } from "sonner";
+import type { Order } from "@/types/order";
 
-const TABS = ["All", "Pending", "Active", "Completed"];
+const TABS = ["All", "Pending", "Active", "Completed"] as const;
 
 export default function FarmerOrdersPage() {
-  const [activeTab, setActiveTab] = useState("All");
-  const [orders, setOrders] = useState<any[]>(() =>
-    DEMO_ORDERS.filter((o) => o.farmerId === "demo-farmer-1")
-  );
+  const user = useAuthStore((s) => s.user);
+  const [activeTab, setActiveTab] = useState<(typeof TABS)[number]>("All");
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  React.useEffect(() => {
-    fetch("/api/orders")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data?.orders && Array.isArray(data.orders) && data.orders.length > 0) {
-          setOrders(data.orders);
+  useEffect(() => {
+    let cancelled = false;
+    const fallbackId = user?.farmerId || "demo-farmer-1";
+
+    async function loadOrders() {
+      try {
+        const res = await fetch("/api/orders");
+        if (cancelled) return;
+
+        if (res.ok) {
+          const data = await res.json();
+          setOrders(Array.isArray(data.orders) ? data.orders : []);
+        } else {
+          toast.error("Failed to load orders");
         }
-      })
-      .catch(() => {
-        // Fallback remains demo orders
-      });
-  }, []);
+      } catch {
+        if (cancelled) return;
+        if (fallbackId === "demo-farmer-1") {
+          setOrders(DEMO_ORDERS.filter((o) => o.farmerId === fallbackId));
+        } else {
+          toast.error("Network error while loading orders");
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    loadOrders();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.farmerId]);
 
   const filtered = orders.filter((order) => {
     if (activeTab === "All") return true;
@@ -44,6 +67,12 @@ export default function FarmerOrdersPage() {
     return true;
   });
 
+  const requestedCount = orders.filter((o) => o.status === "REQUESTED").length;
+
+  if (loading) {
+    return <PageLoader />;
+  }
+
   return (
     <div className="p-4 md:p-8 max-w-5xl mx-auto">
       <h1 className="text-2xl font-bold text-brand-text mb-6">Orders</h1>
@@ -52,6 +81,8 @@ export default function FarmerOrdersPage() {
         {TABS.map((tab) => (
           <button
             key={tab}
+            type="button"
+            aria-pressed={activeTab === tab}
             onClick={() => setActiveTab(tab)}
             className={`flex-shrink-0 px-4 py-1.5 rounded-full text-sm font-medium border transition-colors ${
               activeTab === tab
@@ -60,9 +91,9 @@ export default function FarmerOrdersPage() {
             }`}
           >
             {tab}
-            {tab === "Pending" && orders.filter((o) => o.status === "REQUESTED").length > 0 && (
+            {tab === "Pending" && requestedCount > 0 && (
               <span className="ml-1.5 w-4 h-4 inline-flex items-center justify-center rounded-full bg-amber-500 text-white text-[9px] font-bold">
-                {orders.filter((o) => o.status === "REQUESTED").length}
+                {requestedCount}
               </span>
             )}
           </button>
@@ -78,12 +109,12 @@ export default function FarmerOrdersPage() {
       ) : (
         <div className="space-y-3">
           {filtered.map((order) => (
-            <Link key={order.id} href={`/farmer/orders/${order.id}`}>
+            <Link key={order.id} href={`/farmer/orders/${order.id}`} className="block">
               <Card className="hover:border-brand-green/50 transition-colors">
                 <CardContent className="p-4 flex items-start justify-between gap-4">
-                  <div className="flex-1">
+                  <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1 flex-wrap">
-                      <p className="font-semibold text-brand-text">{order.buyerName}</p>
+                      <p className="font-semibold text-brand-text">{order.buyerName || "Buyer"}</p>
                       <Badge className={getOrderStatusColor(order.status)} variant="secondary">
                         {getOrderStatusLabel(order.status)}
                       </Badge>
@@ -94,9 +125,9 @@ export default function FarmerOrdersPage() {
                     <p className="text-xs text-brand-muted">
                       {order.items?.length || 0} item(s) · {formatRelativeTime(order.createdAt)}
                     </p>
-                    {order.items && (
-                      <p className="text-xs text-brand-muted mt-0.5">
-                        {order.items.map((i: any) => i.productName).join(", ")}
+                    {order.items && order.items.length > 0 && (
+                      <p className="text-xs text-brand-muted mt-0.5 truncate">
+                        {order.items.map((i) => i.productName).join(", ")}
                       </p>
                     )}
                   </div>

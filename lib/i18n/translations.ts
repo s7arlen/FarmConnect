@@ -27,8 +27,11 @@ export interface Translations {
   fruits: string;
   grains: string;
   pulses: string;
+  leafy: string;
+  roots: string;
   dairy: string;
   herbs: string;
+  other: string;
   sortNearest: string;
   sortPriceAsc: string;
   sortPriceDesc: string;
@@ -106,10 +109,13 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     allCategories: "All Categories",
     vegetables: "Vegetables",
     fruits: "Fruits",
-    grains: "Grains",
+    grains: "Grains & Pulses",
     pulses: "Pulses",
-    dairy: "Dairy",
-    herbs: "Herbs",
+    leafy: "Leafy Greens",
+    roots: "Roots & Tubers",
+    dairy: "Dairy & Eggs",
+    herbs: "Herbs & Spices",
+    other: "Other Produce",
     sortNearest: "Nearest",
     sortPriceAsc: "Price: Low to High",
     sortPriceDesc: "Price: High to Low",
@@ -182,10 +188,13 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     allCategories: "ಎಲ್ಲಾ ವರ್ಗಗಳು",
     vegetables: "ತರಕಾರಿಗಳು",
     fruits: "ಹಣ್ಣುಗಳು",
-    grains: "ಧಾನ್ಯಗಳು",
+    grains: "ಧಾನ್ಯಗಳು ಮತ್ತು ಕಾಳುಗಳು",
     pulses: "ಕಾಳುಗಳು",
-    dairy: "ಡೈರಿ",
-    herbs: "ಮೂಲಿಕೆಗಳು",
+    leafy: "ಸೊಪ್ಪುಗಳು",
+    roots: "ಬೇರು ಮತ್ತು ಗೆಡ್ಡೆಗಳು",
+    dairy: "ಡೈರಿ ಮತ್ತು ಮೊಟ್ಟೆಗಳು",
+    herbs: "ಮೂಲಿಕೆಗಳು ಮತ್ತು ಮಸಾಲೆಗಳು",
+    other: "ಇತರೆ ಉತ್ಪನ್ನಗಳು",
     sortNearest: "ಅತ್ಯಂತ ಹತ್ತಿರ",
     sortPriceAsc: "ಕಡಿಮೆ ಬೆಲೆ ಮೊದಲು",
     sortPriceDesc: "ಹೆಚ್ಚು ಬೆಲೆ ಮೊದಲು",
@@ -258,10 +267,13 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     allCategories: "सभी श्रेणियां",
     vegetables: "सब्जियां",
     fruits: "फल",
-    grains: "अनाज",
+    grains: "अनाज और दालें",
     pulses: "दालें",
-    dairy: "डेयरी",
-    herbs: "जड़ी-बूटियां",
+    leafy: "हरी पत्तेदार",
+    roots: "जड़ और कंद",
+    dairy: "डेयरी और अंडे",
+    herbs: "जड़ी-बूटियां और मसाले",
+    other: "अन्य उत्पाद",
     sortNearest: "निकटतम",
     sortPriceAsc: "कम कीमत पहले",
     sortPriceDesc: "अधिक कीमत पहले",

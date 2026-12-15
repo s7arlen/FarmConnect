@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionFromRequest } from "@/lib/auth";
+import { getVerifiedSession } from "@/lib/session-server";
 
 export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
-    const session = await getSessionFromRequest(request);
+    const session = await getVerifiedSession(request);
     if (!session) {
       return NextResponse.json({ error: "Authentication required" }, { status: 401 });
     }
@@ -53,30 +53,45 @@ export async function GET(
         .where(eq(orders.id, id));
 
       if (!order) {
-        // Fallback to demo
-        const { DEMO_ORDERS } = await import("@/data/demo");
-        const demo = DEMO_ORDERS.find((o) => o.id === id);
-        if (demo) {
-          return NextResponse.json({ order: demo });
+        if (process.env.NODE_ENV !== "production") {
+          const { DEMO_ORDERS } = await import("@/data/demo");
+          const demo = DEMO_ORDERS.find((o) => o.id === id);
+          if (
+            demo &&
+            (session.role === "ADMIN" ||
+              demo.buyerId === session.userId ||
+              demo.farmerId === session.farmerId)
+          ) {
+            return NextResponse.json({ order: demo });
+          }
         }
         return NextResponse.json({ error: "Order not found" }, { status: 404 });
       }
 
-      // Check permission
+      // Resolve farmerId for FARMER sessions missing farmerId claim
+      let effectiveFarmerId = session.farmerId;
+      if (session.role === "FARMER" && !effectiveFarmerId) {
+        const [farmer] = await db
+          .select({ id: farmers.id })
+          .from(farmers)
+          .where(eq(farmers.userId, session.userId));
+        effectiveFarmerId = farmer?.id;
+      }
+
       if (
         session.role !== "ADMIN" &&
         order.buyerId !== session.userId &&
-        order.farmerId !== session.farmerId
+        (!effectiveFarmerId || order.farmerId !== effectiveFarmerId)
       ) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
 
-      // Fetch items
       const items = await db
         .select({
           id: orderItems.id,
           productId: orderItems.productId,
           productName: products.name,
+          productImage: products.image,
           productUnit: products.unit,
           quantity: orderItems.quantity,
           unitPrice: orderItems.unitPrice,
@@ -93,6 +108,9 @@ export async function GET(
         },
       });
     } catch {
+      if (process.env.NODE_ENV === "production") {
+        return NextResponse.json({ error: "Failed to fetch order" }, { status: 503 });
+      }
       const { DEMO_ORDERS } = await import("@/data/demo");
       const demo = DEMO_ORDERS.find((o) => o.id === id);
       if (demo) {
@@ -100,7 +118,7 @@ export async function GET(
       }
       return NextResponse.json({ error: "Order not found" }, { status: 404 });
     }
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Failed to fetch order" }, { status: 500 });
   }
 }

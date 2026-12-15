@@ -27,6 +27,7 @@ export async function GET(
         profileImage: farmers.profileImage,
         farmingPractices: farmers.farmingPractices,
         establishedYear: farmers.establishedYear,
+        upiId: farmers.upiId,
         ownerName: users.name,
       })
       .from(farmers)
@@ -34,16 +35,18 @@ export async function GET(
       .where(eq(farmers.id, id));
 
     if (!farmer) {
-      const { DEMO_FARMERS, DEMO_PRODUCTS, DEMO_REVIEWS } = await import("@/data/demo");
-      const demo = DEMO_FARMERS.find((f) => f.id === id);
-      if (demo) {
-        const farmerProducts = DEMO_PRODUCTS.filter((p) => p.farmerId === id);
-        const farmerReviews = DEMO_REVIEWS.filter((r) => r.farmerId === id);
-        return NextResponse.json({
-          farmer: demo,
-          products: farmerProducts,
-          reviews: farmerReviews,
-        });
+      if (process.env.NODE_ENV !== "production") {
+        const { DEMO_FARMERS, DEMO_PRODUCTS, DEMO_REVIEWS } = await import("@/data/demo");
+        const demo = DEMO_FARMERS.find((f) => f.id === id);
+        if (demo) {
+          const farmerProducts = DEMO_PRODUCTS.filter((p) => p.farmerId === id);
+          const farmerReviews = DEMO_REVIEWS.filter((r) => r.farmerId === id);
+          return NextResponse.json({
+            farmer: demo,
+            products: farmerProducts,
+            reviews: farmerReviews,
+          });
+        }
       }
       return NextResponse.json({ error: "Farmer not found" }, { status: 404 });
     }
@@ -71,6 +74,9 @@ export async function GET(
       reviews: farmerReviews,
     });
   } catch {
+    if (process.env.NODE_ENV === "production") {
+      return NextResponse.json({ error: "Failed to fetch farmer" }, { status: 503 });
+    }
     const { DEMO_FARMERS, DEMO_PRODUCTS, DEMO_REVIEWS } = await import("@/data/demo");
     const demo = DEMO_FARMERS.find((f) => f.id === id);
     if (demo) {

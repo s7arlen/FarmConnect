@@ -1,0 +1,3 @@
+Contact: mailto:security@farmconnect.in
+Preferred-Languages: en
+Expires: 2027-12-01T00:00:00Z

@@ -6,9 +6,12 @@ import Image from "next/image";
 import { ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
 import { useLanguageStore } from "@/store/languageStore";
+import { useMounted } from "@/lib/useMounted";
 
 export default function CompactHeroBanner() {
-  const { language, t } = useLanguageStore();
+  const mounted = useMounted();
+  const { language } = useLanguageStore();
+  const activeLanguage = mounted ? language : "en";
 
   const heroHeadlines = {
     en: {
@@ -37,7 +40,7 @@ export default function CompactHeroBanner() {
     },
   };
 
-  const currentText = heroHeadlines[language] || heroHeadlines.en;
+  const currentText = heroHeadlines[activeLanguage] || heroHeadlines.en;
 
   return (
     <div className="relative rounded-2xl sm:rounded-3xl overflow-hidden shadow-md bg-brand-dark">
@@ -57,7 +60,7 @@ export default function CompactHeroBanner() {
       {/* Content */}
       <div className="relative z-10 p-5 sm:p-8 md:p-12 max-w-xl">
         <motion.div
-          key={language}
+          key={activeLanguage}
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35 }}

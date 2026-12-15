@@ -353,7 +353,7 @@ export const DEMO_ORDERS: Order[] = [
         subtotal: 350,
         productName: "Fresh Tomatoes",
         productImage:
-          "https://images.unsplash.com/photo-1546470427-e26264be0b0d?w=600&q=80",
+          "https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=600&q=80",
       },
     ],
   },

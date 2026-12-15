@@ -7,35 +7,55 @@ import HomeMobileHeader from "@/components/home/HomeMobileHeader";
 import MobileBottomNav, { type MobileNavItem } from "@/components/app/MobileBottomNav";
 import { useAuthStore } from "@/store/authStore";
 import { useCartStore } from "@/store/cartStore";
-import { Home, Search, ShoppingCart, ClipboardList, User } from "lucide-react";
+import { useMounted } from "@/lib/useMounted";
+import { Home, Search, ShoppingCart, ClipboardList, User, LayoutDashboard } from "lucide-react";
 
 export default function MarketingLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const mounted = useMounted();
   const user = useAuthStore((s) => s.user);
   const cartCount = useCartStore((s) => s.getTotalItems());
 
-  const mobileNavItems: MobileNavItem[] = [
-    { href: "/", label: "Home", icon: Home, exact: true },
-    { href: "/buyer/explore", label: "Explore", icon: Search },
-    { href: "/buyer/cart", label: "Cart", icon: ShoppingCart, badge: cartCount },
-    { href: user ? "/buyer/orders" : "/login", label: "Orders", icon: ClipboardList },
-    {
-      href: user
-        ? user.role === "FARMER"
-          ? "/farmer/dashboard"
-          : user.role === "ADMIN"
-          ? "/admin/dashboard"
-          : user.role === "BULK_BUYER"
-          ? "/bulk-buyer/dashboard"
-          : "/buyer/profile"
-        : "/login",
-      label: "Profile",
-      icon: User,
-    },
-  ];
+  const activeUser = mounted ? user : null;
+  const activeCartCount = mounted ? cartCount : 0;
+
+  const isBuyerOrGuest =
+    !activeUser || activeUser.role === "BUYER" || activeUser.role === "BULK_BUYER";
+
+  const dashboardHref =
+    activeUser?.role === "FARMER"
+      ? "/farmer/dashboard"
+      : activeUser?.role === "ADMIN"
+      ? "/admin/dashboard"
+      : activeUser?.role === "BULK_BUYER"
+      ? "/bulk-buyer/dashboard"
+      : "/buyer/profile";
+
+  const mobileNavItems: MobileNavItem[] = isBuyerOrGuest
+    ? [
+        { href: "/", label: "Home", icon: Home, exact: true },
+        { href: "/buyer/explore", label: "Explore", icon: Search },
+        { href: "/buyer/cart", label: "Cart", icon: ShoppingCart, badge: activeCartCount },
+        {
+          href: activeUser ? "/buyer/orders" : "/login?from=%2Fbuyer%2Forders",
+          label: "Orders",
+          icon: ClipboardList,
+        },
+        {
+          href: activeUser ? dashboardHref : "/login",
+          label: activeUser ? "Profile" : "Sign In",
+          icon: User,
+        },
+      ]
+    : [
+        { href: "/", label: "Home", icon: Home, exact: true },
+        { href: "/buyer/explore", label: "Explore", icon: Search },
+        { href: "/farmers", label: "Farmers", icon: User },
+        { href: dashboardHref, label: "Dashboard", icon: LayoutDashboard },
+      ];
 
   return (
     <div className="min-h-screen flex flex-col bg-brand-cream">
@@ -49,10 +69,9 @@ export default function MarketingLayout({
         <Navbar />
       </div>
 
-      <main className="flex-1 pb-24 lg:pb-0">{children}</main>
+      <main className="flex-1">{children}</main>
 
-      {/* Desktop-Only Footer (Hidden on mobile for pure app experience) */}
-      <div className="hidden lg:block">
+      <div className="pb-safe lg:pb-0 bg-brand-dark">
         <Footer />
       </div>
 

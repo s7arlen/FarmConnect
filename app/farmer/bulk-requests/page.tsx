@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Inbox, Calendar, Package, Send, CheckCircle2, TrendingUp } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -17,23 +17,27 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import EmptyState from "@/components/shared/EmptyState";
+import { PageLoader } from "@/components/shared/LoadingSpinner";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { toast } from "sonner";
 
-interface BulkRequest {
+interface BulkRequestItem {
   id: string;
   productName: string;
   quantity: number;
   unit: string;
   maxPrice: number;
-  requiredDate: Date;
+  requiredDate: Date | string;
   buyerName: string;
   matchScore: number;
   notes?: string;
   offerSubmitted?: boolean;
+  offerStatus?: string;
+  offeredPrice?: number;
+  offeredQuantity?: number;
 }
 
-const INITIAL_REQUESTS: BulkRequest[] = [
+const INITIAL_REQUESTS: BulkRequestItem[] = [
   {
     id: "br-1",
     productName: "Fresh Tomatoes",
@@ -58,37 +62,169 @@ const INITIAL_REQUESTS: BulkRequest[] = [
   },
 ];
 
+const DECLINED_STORAGE_KEY = "farmconnect-farmer-bulk-declined";
+
 export default function BulkRequestsPage() {
-  const [requests, setRequests] = useState<BulkRequest[]>(INITIAL_REQUESTS);
-  const [selectedRequest, setSelectedRequest] = useState<BulkRequest | null>(null);
+  const [requests, setRequests] = useState<BulkRequestItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedRequest, setSelectedRequest] = useState<BulkRequestItem | null>(null);
   const [offeredPrice, setOfferedPrice] = useState<string>("");
   const [offeredQty, setOfferedQty] = useState<string>("");
   const [message, setMessage] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
 
-  function handleOpenModal(req: BulkRequest) {
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadRequests() {
+      let declinedIds: string[] = [];
+      try {
+        declinedIds = JSON.parse(localStorage.getItem(DECLINED_STORAGE_KEY) || "[]");
+      } catch {
+        // ignore storage parse error
+      }
+
+      try {
+        const res = await fetch("/api/bulk-requests");
+        if (cancelled) return;
+
+        if (res.ok) {
+          const data = await res.json();
+          const rows = Array.isArray(data.requests) ? data.requests : [];
+          const normalized: BulkRequestItem[] = rows
+            .filter((r: { id: string }) => !declinedIds.includes(r.id))
+            .map(
+              (r: {
+                id: string;
+                productName: string;
+                quantity: number;
+                unit: string;
+                maxPrice: number | string;
+                requiredDate: string | Date;
+                buyerName?: string;
+                matchScore?: number;
+                notes?: string;
+                myOffer?: {
+                  status?: string;
+                  offeredPrice?: string | number;
+                  offeredQuantity?: number;
+                } | null;
+              }) => ({
+                id: r.id,
+                productName: r.productName,
+                quantity: Number(r.quantity),
+                unit: r.unit,
+                maxPrice: Number(r.maxPrice),
+                requiredDate: r.requiredDate,
+                buyerName: r.buyerName || "Commercial Buyer",
+                matchScore: r.matchScore ?? 85,
+                notes: r.notes,
+                offerSubmitted: Boolean(r.myOffer),
+                offerStatus: r.myOffer?.status,
+                offeredPrice: r.myOffer ? Number(r.myOffer.offeredPrice) : undefined,
+                offeredQuantity: r.myOffer?.offeredQuantity,
+              })
+            );
+          setRequests(normalized);
+        } else {
+          setRequests(INITIAL_REQUESTS.filter((r) => !declinedIds.includes(r.id)));
+        }
+      } catch {
+        if (cancelled) return;
+        setRequests(INITIAL_REQUESTS.filter((r) => !declinedIds.includes(r.id)));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    loadRequests();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  function handleOpenModal(req: BulkRequestItem) {
     setSelectedRequest(req);
     setOfferedPrice(String(req.maxPrice));
     setOfferedQty(String(req.quantity));
     setMessage("");
   }
 
-  function handleSubmitBid() {
-    if (!selectedRequest) return;
-    setSubmitting(true);
+  function handleDecline(id: string) {
+    setRequests((prev) => prev.filter((r) => r.id !== id));
+    try {
+      const existing: string[] = JSON.parse(localStorage.getItem(DECLINED_STORAGE_KEY) || "[]");
+      if (!existing.includes(id)) {
+        localStorage.setItem(DECLINED_STORAGE_KEY, JSON.stringify([...existing, id]));
+      }
+    } catch {
+      // ignore
+    }
+    toast.success("Request dismissed");
+  }
 
-    setTimeout(() => {
+  async function handleSubmitBid(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedRequest) return;
+
+    const qtyNum = Math.round(Number(offeredQty));
+    const priceNum = Number(offeredPrice);
+    if (!Number.isFinite(qtyNum) || qtyNum <= 0) {
+      toast.error("Please enter a valid supply quantity greater than 0");
+      return;
+    }
+    if (!Number.isFinite(priceNum) || priceNum <= 0) {
+      toast.error("Please enter a valid offered price greater than 0");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch(
+        `/api/bulk-requests/${encodeURIComponent(selectedRequest.id)}/offers`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            offeredPrice: priceNum,
+            offeredQuantity: qtyNum,
+            notes: message.trim() || undefined,
+          }),
+        }
+      );
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        toast.error(err.error || "Unable to submit bid offer");
+        return;
+      }
+
       setRequests((prev) =>
         prev.map((r) =>
-          r.id === selectedRequest.id ? { ...r, offerSubmitted: true } : r
+          r.id === selectedRequest.id
+            ? {
+                ...r,
+                offerSubmitted: true,
+                offerStatus: "PENDING",
+                offeredPrice: priceNum,
+                offeredQuantity: qtyNum,
+              }
+            : r
         )
       );
-      setSubmitting(false);
-      setSelectedRequest(null);
       toast.success(
-        `Bid offer of ₹${offeredPrice}/${selectedRequest.unit} sent to ${selectedRequest.buyerName}!`
+        `Bid offer of ₹${priceNum}/${selectedRequest.unit} for ${qtyNum} ${selectedRequest.unit} sent to ${selectedRequest.buyerName}`
       );
-    }, 600);
+      setSelectedRequest(null);
+    } catch {
+      toast.error("Network error while submitting bid");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (loading) {
+    return <PageLoader />;
   }
 
   return (
@@ -96,7 +232,8 @@ export default function BulkRequestsPage() {
       <div className="mb-6">
         <h1 className="text-2xl font-extrabold text-brand-dark mb-1">Bulk Procurement Demands</h1>
         <p className="text-brand-muted text-xs">
-          Commercial requirements from hotels, restaurants, and grocery distributors matching your harvest.
+          Commercial requirements from hotels, restaurants, and grocery distributors matching your
+          harvest.
         </p>
       </div>
 
@@ -110,19 +247,27 @@ export default function BulkRequestsPage() {
         <div className="space-y-4">
           {requests.map((req) => {
             const scoreColor =
-              req.matchScore >= 80 ? "text-brand-green" : req.matchScore >= 60 ? "text-amber-600" : "text-brand-muted";
+              req.matchScore >= 80
+                ? "text-brand-green"
+                : req.matchScore >= 60
+                ? "text-amber-600"
+                : "text-brand-muted";
 
             return (
-              <Card key={req.id} className="border-brand-border bg-white shadow-xs overflow-hidden">
+              <Card key={req.id} className="border-brand-border bg-white shadow-sm overflow-hidden">
                 <CardContent className="p-5">
                   <div className="flex items-start justify-between gap-4 mb-3">
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="font-bold text-base text-brand-dark">{req.productName}</h3>
                         {req.offerSubmitted && (
                           <Badge className="bg-brand-light text-brand-green border-brand-green/20 text-[10px] gap-1">
                             <CheckCircle2 className="w-3 h-3" />
-                            Offer Submitted
+                            {req.offerStatus === "ACCEPTED"
+                              ? "Bid Accepted"
+                              : req.offerStatus === "REJECTED"
+                              ? "Bid Declined"
+                              : "Offer Submitted"}
                           </Badge>
                         )}
                       </div>
@@ -134,14 +279,18 @@ export default function BulkRequestsPage() {
                         <TrendingUp className="w-4 h-4 text-brand-green" />
                         <span className={`text-xl font-extrabold ${scoreColor}`}>{req.matchScore}%</span>
                       </div>
-                      <p className="text-[10px] text-brand-muted font-semibold uppercase tracking-wider">Match Score</p>
+                      <p className="text-[10px] text-brand-muted font-semibold uppercase tracking-wider">
+                        Match Score
+                      </p>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 mb-3 bg-brand-cream/50 p-2.5 rounded-xl border border-brand-border/60">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3 bg-brand-cream/50 p-2.5 rounded-xl border border-brand-border/60">
                     <div className="flex items-center gap-1.5 text-xs text-brand-dark font-medium">
                       <Package className="w-4 h-4 text-brand-green flex-shrink-0" />
-                      <span>{req.quantity} {req.unit} needed</span>
+                      <span>
+                        {req.quantity} {req.unit} needed
+                      </span>
                     </div>
                     <div className="flex items-center gap-1.5 text-xs text-brand-dark font-medium">
                       <Calendar className="w-4 h-4 text-brand-green flex-shrink-0" />
@@ -165,20 +314,33 @@ export default function BulkRequestsPage() {
 
                   <div className="flex gap-2">
                     {req.offerSubmitted ? (
-                      <Button variant="outline" size="sm" className="w-full text-brand-green border-brand-green/40" disabled>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="w-full text-brand-green border-brand-green/40"
+                        disabled
+                      >
                         Bid Under Review by Buyer
                       </Button>
                     ) : (
                       <>
                         <Button
-                          className="flex-1 bg-brand-green hover:bg-brand-dark text-white font-bold text-xs h-9 rounded-xl shadow-xs gap-1.5"
+                          type="button"
+                          className="flex-1 bg-brand-green hover:bg-brand-dark text-white font-bold text-xs h-9 rounded-xl shadow-sm gap-1.5"
                           size="sm"
                           onClick={() => handleOpenModal(req)}
                         >
                           <Send className="w-3.5 h-3.5" />
                           Submit Farmer Bid
                         </Button>
-                        <Button variant="outline" size="sm" className="border-brand-border hover:bg-brand-light text-xs h-9 rounded-xl">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleDecline(req.id)}
+                          className="border-brand-border hover:bg-brand-light text-xs h-9 rounded-xl"
+                        >
                           Decline
                         </Button>
                       </>
@@ -200,15 +362,21 @@ export default function BulkRequestsPage() {
                 Submit Bid: {selectedRequest.productName}
               </DialogTitle>
               <DialogDescription className="text-xs text-brand-muted">
-                Buyer: {selectedRequest.buyerName} • Target: {selectedRequest.quantity} {selectedRequest.unit} @ max ₹{selectedRequest.maxPrice}
+                Buyer: {selectedRequest.buyerName} • Target: {selectedRequest.quantity}{" "}
+                {selectedRequest.unit} @ max ₹{selectedRequest.maxPrice}
               </DialogDescription>
             </DialogHeader>
 
-            <div className="space-y-4 py-2">
+            <form onSubmit={handleSubmitBid} className="space-y-4 py-2">
               <div>
-                <Label className="text-xs font-bold text-brand-dark">Available Quantity ({selectedRequest.unit})</Label>
+                <Label htmlFor="bid-qty" className="text-xs font-bold text-brand-dark">
+                  Available Quantity ({selectedRequest.unit})
+                </Label>
                 <Input
+                  id="bid-qty"
                   type="number"
+                  min="1"
+                  required
                   value={offeredQty}
                   onChange={(e) => setOfferedQty(e.target.value)}
                   placeholder="Enter supply quantity"
@@ -217,9 +385,15 @@ export default function BulkRequestsPage() {
               </div>
 
               <div>
-                <Label className="text-xs font-bold text-brand-dark">Offered Price (₹ per {selectedRequest.unit})</Label>
+                <Label htmlFor="bid-price" className="text-xs font-bold text-brand-dark">
+                  Offered Price (₹ per {selectedRequest.unit})
+                </Label>
                 <Input
+                  id="bid-price"
                   type="number"
+                  min="1"
+                  step="0.01"
+                  required
                   value={offeredPrice}
                   onChange={(e) => setOfferedPrice(e.target.value)}
                   placeholder="Enter offer price"
@@ -228,8 +402,11 @@ export default function BulkRequestsPage() {
               </div>
 
               <div>
-                <Label className="text-xs font-bold text-brand-dark">Message / Delivery Notes</Label>
+                <Label htmlFor="bid-notes" className="text-xs font-bold text-brand-dark">
+                  Message / Delivery Notes
+                </Label>
                 <Textarea
+                  id="bid-notes"
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder="e.g. Can harvest fresh and deliver within 2 days of confirmation..."
@@ -237,21 +414,26 @@ export default function BulkRequestsPage() {
                   rows={3}
                 />
               </div>
-            </div>
 
-            <DialogFooter className="gap-2">
-              <Button variant="outline" size="sm" onClick={() => setSelectedRequest(null)}>
-                Cancel
-              </Button>
-              <Button
-                size="sm"
-                className="bg-brand-green hover:bg-brand-dark text-white font-bold"
-                onClick={handleSubmitBid}
-                disabled={submitting}
-              >
-                {submitting ? "Submitting..." : "Send Bid Offer"}
-              </Button>
-            </DialogFooter>
+              <DialogFooter className="gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSelectedRequest(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="bg-brand-green hover:bg-brand-dark text-white font-bold"
+                  loading={submitting}
+                >
+                  Send Bid Offer
+                </Button>
+              </DialogFooter>
+            </form>
           </DialogContent>
         </Dialog>
       )}

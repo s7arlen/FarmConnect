@@ -36,6 +36,8 @@ export const users = pgTable(
     googleId: varchar("google_id", { length: 255 }).unique(),
     authProvider: varchar("auth_provider", { length: 50 }).default("local"),
     status: userStatusEnum("status").notNull().default("ACTIVE"),
+    defaultAddress: text("default_address"),
+    preferences: text("preferences"),
     emailVerified: timestamp("email_verified"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),

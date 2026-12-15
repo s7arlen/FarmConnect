@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toast";
 import { AuthHydrator } from "@/components/auth/AuthHydrator";
+import { ServiceWorkerRegistrar } from "@/components/pwa/ServiceWorkerRegistrar";
 
 export const metadata: Metadata = {
   title: {
@@ -10,6 +11,7 @@ export const metadata: Metadata = {
   },
   description:
     "Discover fresh produce from local farmers near you. Connect directly with verified farmers and buy with confidence.",
+  manifest: "/manifest.json",
   keywords: [
     "local farm",
     "fresh produce",
@@ -38,12 +40,13 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: "/icons/icon-192x192.png",
-    apple: "/icons/apple-touch-icon.png",
+    shortcut: "/favicon.ico",
+    apple: "/icons/icon-192x192.png",
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#4D8B38",
+  themeColor: "#13331E",
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
@@ -58,14 +61,16 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="min-h-screen bg-white text-brand-text">
+        <ServiceWorkerRegistrar />
         <AuthHydrator />
         {children}
         <Toaster
           position="top-right"
+          offset={64}
           toastOptions={{
             style: {
               borderRadius: "10px",
-              border: "1px solid #E1E6DF",
+              border: "1px solid #E7EDE2",
             },
           }}
         />

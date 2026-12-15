@@ -17,8 +17,8 @@ interface FarmerMapProps {
 const DynamicFarmerMap = dynamic(() => import("./FarmerMap"), {
   ssr: false,
   loading: () => (
-    <div className="w-full h-[460px] lg:h-[600px] rounded-2xl bg-brand-light/40 border border-brand-border flex flex-col items-center justify-center gap-3">
-      <Loader2 className="w-8 h-8 text-brand-green animate-spin" />
+    <div className="w-full h-[480px] lg:h-[620px] rounded-2xl bg-brand-light/40 border border-brand-border flex flex-col items-center justify-center gap-3">
+      <Loader2 className="w-8 h-8 text-brand-green animate-spin" aria-hidden="true" />
       <p className="text-xs font-semibold text-brand-muted">
         Loading agricultural interactive map...
       </p>

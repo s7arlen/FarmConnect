@@ -47,6 +47,13 @@ export const productSchema = z.object({
   status: z.enum(["AVAILABLE", "LIMITED", "UNAVAILABLE"]).default("AVAILABLE"),
 });
 
+export const productUpdateSchema = productSchema.extend({
+  quantity: z
+    .number({ invalid_type_error: "Quantity must be a number" })
+    .int("Quantity must be a whole number")
+    .min(0, "Quantity cannot be negative"),
+});
+
 export const orderSchema = z.object({
   farmerId: z.string().min(1),
   fulfillmentMethod: z.enum(["PICKUP", "LOCAL_DELIVERY"]).default("PICKUP"),
@@ -94,12 +101,87 @@ export const farmProfileSchema = z.object({
   farmingPractices: z.string().max(500).optional(),
   coverImage: z.string().optional().or(z.literal("")),
   profileImage: z.string().optional().or(z.literal("")),
+  upiId: z
+    .string()
+    .trim()
+    .regex(/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/, "Enter a valid UPI ID (e.g. farm@okaxis)")
+    .optional()
+    .or(z.literal("")),
+  latitude: z.number().min(-90).max(90).optional().nullable(),
+  longitude: z.number().min(-180).max(180).optional().nullable(),
   establishedYear: z
     .number()
     .int()
     .min(1900)
     .max(new Date().getFullYear())
     .optional(),
+});
+
+export const orderStatusPatchSchema = z.object({
+  status: z
+    .enum([
+      "REQUESTED",
+      "ACCEPTED",
+      "PREPARING",
+      "READY",
+      "COMPLETED",
+      "REJECTED",
+      "CANCELLED",
+    ])
+    .optional(),
+  paymentStatus: z.enum(["PENDING", "PAID", "FAILED"]).optional(),
+});
+
+export const productStockPatchSchema = z
+  .object({
+    quantity: z.number().int().min(0).max(1_000_000).optional(),
+    delta: z.number().int().min(-100_000).max(100_000).optional(),
+    status: z.enum(["AVAILABLE", "LIMITED", "UNAVAILABLE"]).optional(),
+  })
+  .refine(
+    (d) =>
+      d.quantity !== undefined || d.delta !== undefined || d.status !== undefined,
+    { message: "At least one field (quantity, delta, or status) is required" }
+  );
+
+export const adminUserPatchSchema = z.object({
+  userId: z.string().min(1).max(128),
+  status: z.enum(["ACTIVE", "SUSPENDED"]),
+});
+
+export const adminFarmerVerifySchema = z.object({
+  verified: z.boolean(),
+  verificationStatus: z
+    .enum(["PENDING", "VERIFIED", "REJECTED", "MORE_INFO_REQUESTED"])
+    .optional(),
+});
+
+export const paginationQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const resetPasswordSchema = z
+  .object({
+    token: z.string().min(32, "Invalid reset token").max(256),
+    password: z
+      .string()
+      .min(8, "Password must be at least 8 characters")
+      .regex(/[A-Z]/, "Password must contain at least one uppercase letter")
+      .regex(/[0-9]/, "Password must contain at least one number"),
+    confirmPassword: z.string(),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });
+
+export const contactSchema = z.object({
+  name: z.string().trim().min(2, "Name is required").max(100),
+  email: z.string().trim().email("Valid email is required").max(255),
+  message: z.string().trim().min(10, "Message must be at least 10 characters").max(2000),
+  website: z.string().max(200).optional(), // Honeypot field (must stay empty)
+  turnstileToken: z.string().max(4096).optional(),
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;
@@ -109,3 +191,4 @@ export type OrderInput = z.infer<typeof orderSchema>;
 export type ReviewInput = z.infer<typeof reviewSchema>;
 export type BulkRequestInput = z.infer<typeof bulkRequestSchema>;
 export type FarmProfileInput = z.infer<typeof farmProfileSchema>;
+export type ContactInput = z.infer<typeof contactSchema>;

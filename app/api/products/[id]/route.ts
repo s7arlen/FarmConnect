@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { productSchema } from "@/lib/validations";
-import { getSessionFromRequest, requireRole } from "@/lib/auth";
+import { productUpdateSchema, productStockPatchSchema } from "@/lib/validations";
+import { requireRole } from "@/lib/auth";
+import { getVerifiedSession } from "@/lib/session-server";
 
 export async function GET(
   request: NextRequest,
@@ -32,7 +33,6 @@ export async function GET(
         farmerAddress: farmers.address,
         farmerRating: farmers.rating,
         farmerVerified: farmers.verified,
-        farmerPhone: users.phone,
         ownerName: users.name,
       })
       .from(products)
@@ -41,26 +41,30 @@ export async function GET(
       .where(eq(products.id, id));
 
     if (!row) {
-      // Check demo products fallback
-      const { DEMO_PRODUCTS, DEMO_FARMERS } = await import("@/data/demo");
-      const demoProd = DEMO_PRODUCTS.find((p) => p.id === id);
-      if (demoProd) {
-        const demoFarmer = DEMO_FARMERS.find((f) => f.id === demoProd.farmerId);
-        return NextResponse.json({
-          product: {
-            ...demoProd,
-            farmName: demoFarmer?.farmName || "Demo Farm",
-            farmerAddress: demoFarmer?.address || "Goa, India",
-            farmerRating: demoFarmer?.rating || 4.5,
-            farmerVerified: demoFarmer?.verified || true,
-          },
-        });
+      if (process.env.NODE_ENV !== "production") {
+        const { DEMO_PRODUCTS, DEMO_FARMERS } = await import("@/data/demo");
+        const demoProd = DEMO_PRODUCTS.find((p) => p.id === id);
+        if (demoProd) {
+          const demoFarmer = DEMO_FARMERS.find((f) => f.id === demoProd.farmerId);
+          return NextResponse.json({
+            product: {
+              ...demoProd,
+              farmName: demoFarmer?.farmName || "Demo Farm",
+              farmerAddress: demoFarmer?.address || "Goa, India",
+              farmerRating: demoFarmer?.rating || 4.5,
+              farmerVerified: demoFarmer?.verified || true,
+            },
+          });
+        }
       }
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
     }
 
     return NextResponse.json({ product: row });
   } catch {
+    if (process.env.NODE_ENV === "production") {
+      return NextResponse.json({ error: "Failed to fetch product" }, { status: 503 });
+    }
     const { DEMO_PRODUCTS, DEMO_FARMERS } = await import("@/data/demo");
     const demoProd = DEMO_PRODUCTS.find((p) => p.id === id);
     if (demoProd) {
@@ -84,16 +88,16 @@ export async function PUT(
   { params }: { params: { id: string } }
 ) {
   try {
-    const session = await getSessionFromRequest(request);
+    const session = await getVerifiedSession(request);
     const { authorized, error } = requireRole(session, ["FARMER", "ADMIN"]);
 
-    if (!authorized) {
+    if (!authorized || !session) {
       return NextResponse.json({ error }, { status: 403 });
     }
 
     const { id } = params;
     const body = await request.json();
-    const result = productSchema.safeParse(body);
+    const result = productUpdateSchema.safeParse(body);
 
     if (!result.success) {
       return NextResponse.json(
@@ -107,19 +111,18 @@ export async function PUT(
       const { products, farmers } = await import("@/db/schema");
       const { eq, and } = await import("drizzle-orm");
 
-      // Verify ownership if not ADMIN
-      if (session!.role === "FARMER") {
+      if (session.role === "FARMER") {
         const [farmer] = await db
-          .select()
+          .select({ id: farmers.id })
           .from(farmers)
-          .where(eq(farmers.userId, session!.userId));
+          .where(eq(farmers.userId, session.userId));
 
         if (!farmer) {
           return NextResponse.json({ error: "Farm profile not found" }, { status: 404 });
         }
 
         const [product] = await db
-          .select()
+          .select({ id: products.id })
           .from(products)
           .where(and(eq(products.id, id), eq(products.farmerId, farmer.id)));
 
@@ -148,15 +151,21 @@ export async function PUT(
         .where(eq(products.id, id))
         .returning();
 
+      if (!updated) {
+        return NextResponse.json({ error: "Product not found" }, { status: 404 });
+      }
+
       return NextResponse.json({ product: updated });
     } catch {
-      // In demo mode without DB, return success with updated data
+      if (process.env.NODE_ENV === "production") {
+        return NextResponse.json({ error: "Failed to update product" }, { status: 503 });
+      }
       return NextResponse.json({
         product: { id, ...result.data, updatedAt: new Date() },
         message: "Updated in demo mode",
       });
     }
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Failed to update product" }, { status: 500 });
   }
 }
@@ -166,74 +175,72 @@ export async function PATCH(
   { params }: { params: { id: string } }
 ) {
   try {
-    const session = await getSessionFromRequest(request);
+    const session = await getVerifiedSession(request);
     const { authorized, error } = requireRole(session, ["FARMER", "ADMIN"]);
 
-    if (!authorized) {
+    if (!authorized || !session) {
       return NextResponse.json({ error }, { status: 403 });
     }
 
     const { id } = params;
     const body = await request.json();
-    const { quantity, delta, status } = body;
+    const parsed = productStockPatchSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Invalid stock update payload", details: parsed.error.flatten() },
+        { status: 400 }
+      );
+    }
+
+    const { quantity, delta, status } = parsed.data;
 
     try {
       const { db } = await import("@/db");
       const { products, farmers } = await import("@/db/schema");
       const { eq, and } = await import("drizzle-orm");
 
-      // Verify ownership if FARMER
-      if (session!.role === "FARMER") {
+      let whereCondition = eq(products.id, id);
+
+      if (session.role === "FARMER") {
         const [farmer] = await db
-          .select()
+          .select({ id: farmers.id })
           .from(farmers)
-          .where(eq(farmers.userId, session!.userId));
+          .where(eq(farmers.userId, session.userId));
 
         if (!farmer) {
           return NextResponse.json({ error: "Farm profile not found" }, { status: 404 });
         }
 
-        const [existing] = await db
-          .select()
-          .from(products)
-          .where(and(eq(products.id, id), eq(products.farmerId, farmer.id)));
-
-        if (!existing) {
-          return NextResponse.json(
-            { error: "Product not found or unauthorized" },
-            { status: 403 }
-          );
-        }
-
-        let newQty = existing.quantity;
-        if (typeof quantity === "number") {
-          newQty = Math.max(0, quantity);
-        } else if (typeof delta === "number") {
-          newQty = Math.max(0, existing.quantity + delta);
-        }
-
-        const computedStatus =
-          status || (newQty === 0 ? "UNAVAILABLE" : newQty < 30 ? "LIMITED" : "AVAILABLE");
-
-        const [updated] = await db
-          .update(products)
-          .set({
-            quantity: newQty,
-            status: computedStatus,
-            updatedAt: new Date(),
-          })
-          .where(eq(products.id, id))
-          .returning();
-
-        return NextResponse.json({ product: updated, success: true });
+        whereCondition = and(eq(products.id, id), eq(products.farmerId, farmer.id))!;
       }
 
-      // Admin update
+      const [existing] = await db
+        .select()
+        .from(products)
+        .where(whereCondition);
+
+      if (!existing) {
+        return NextResponse.json(
+          { error: "Product not found or unauthorized" },
+          { status: 403 }
+        );
+      }
+
+      let newQty = existing.quantity;
+      if (typeof quantity === "number") {
+        newQty = Math.max(0, quantity);
+      } else if (typeof delta === "number") {
+        newQty = Math.max(0, existing.quantity + delta);
+      }
+
+      const computedStatus =
+        status || (newQty === 0 ? "UNAVAILABLE" : newQty < 30 ? "LIMITED" : "AVAILABLE");
+
       const [updated] = await db
         .update(products)
         .set({
-          ...(typeof quantity === "number" && { quantity: Math.max(0, quantity) }),
-          ...(status && { status }),
+          quantity: newQty,
+          status: computedStatus,
           updatedAt: new Date(),
         })
         .where(eq(products.id, id))
@@ -241,17 +248,20 @@ export async function PATCH(
 
       return NextResponse.json({ product: updated, success: true });
     } catch {
-      // Demo fallback
+      if (process.env.NODE_ENV === "production") {
+        return NextResponse.json({ error: "Failed to adjust stock" }, { status: 503 });
+      }
       let newQty = typeof quantity === "number" ? Math.max(0, quantity) : 100;
       if (typeof delta === "number") newQty = Math.max(0, newQty + delta);
-      const computedStatus = status || (newQty === 0 ? "UNAVAILABLE" : newQty < 30 ? "LIMITED" : "AVAILABLE");
+      const computedStatus =
+        status || (newQty === 0 ? "UNAVAILABLE" : newQty < 30 ? "LIMITED" : "AVAILABLE");
       return NextResponse.json({
         product: { id, quantity: newQty, status: computedStatus, updatedAt: new Date() },
         success: true,
         message: "Updated in demo mode",
       });
     }
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Failed to adjust stock" }, { status: 500 });
   }
 }
@@ -261,10 +271,10 @@ export async function DELETE(
   { params }: { params: { id: string } }
 ) {
   try {
-    const session = await getSessionFromRequest(request);
+    const session = await getVerifiedSession(request);
     const { authorized, error } = requireRole(session, ["FARMER", "ADMIN"]);
 
-    if (!authorized) {
+    if (!authorized || !session) {
       return NextResponse.json({ error }, { status: 403 });
     }
 
@@ -275,18 +285,18 @@ export async function DELETE(
       const { products, farmers } = await import("@/db/schema");
       const { eq, and } = await import("drizzle-orm");
 
-      if (session!.role === "FARMER") {
+      if (session.role === "FARMER") {
         const [farmer] = await db
-          .select()
+          .select({ id: farmers.id })
           .from(farmers)
-          .where(eq(farmers.userId, session!.userId));
+          .where(eq(farmers.userId, session.userId));
 
         if (!farmer) {
           return NextResponse.json({ error: "Farm profile not found" }, { status: 404 });
         }
 
         const [product] = await db
-          .select()
+          .select({ id: products.id })
           .from(products)
           .where(and(eq(products.id, id), eq(products.farmerId, farmer.id)));
 
@@ -301,9 +311,12 @@ export async function DELETE(
       await db.delete(products).where(eq(products.id, id));
       return NextResponse.json({ success: true, message: "Product deleted" });
     } catch {
+      if (process.env.NODE_ENV === "production") {
+        return NextResponse.json({ error: "Failed to delete product" }, { status: 503 });
+      }
       return NextResponse.json({ success: true, message: "Deleted (demo mode)" });
     }
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Failed to delete product" }, { status: 500 });
   }
 }

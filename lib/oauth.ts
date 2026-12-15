@@ -1,12 +1,8 @@
 import type { NextRequest } from "next/server";
 import type { UserRole } from "@/types/user";
+import { getAuthSecret } from "@/lib/auth";
 
 export const OAUTH_STATE_COOKIE = "farmconnect_oauth_state";
-
-const AUTH_SECRET =
-  process.env.NEXTAUTH_SECRET ||
-  process.env.AUTH_SECRET ||
-  "farmconnect_prod_hmac_sha256_secret_key_2026_secured";
 
 export interface GoogleUserInfo {
   sub: string; // Google user ID
@@ -32,40 +28,69 @@ export function isGoogleOAuthConfigured(): boolean {
 }
 
 /**
- * Resolves the absolute application base URL dynamically across Vercel, proxies, and localhost.
+ * Returns the exact set of configured application origins for OAuth redirects.
+ * Set ALLOWED_APP_ORIGINS (comma-separated) or NEXT_PUBLIC_APP_URL / NEXTAUTH_URL.
+ */
+function getAllowedOrigins(): string[] {
+  const candidates = [
+    ...(process.env.ALLOWED_APP_ORIGINS?.split(",") || []),
+    process.env.NEXT_PUBLIC_APP_URL,
+    process.env.NEXTAUTH_URL,
+    process.env.RENDER_EXTERNAL_URL,
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined,
+  ];
+
+  const origins = new Set<string>();
+  for (const raw of candidates) {
+    const trimmed = raw?.trim();
+    if (!trimmed) continue;
+    try {
+      const normalized = trimmed.startsWith("http") ? trimmed : `https://${trimmed}`;
+      origins.add(new URL(normalized).origin);
+    } catch {
+      // Ignore malformed origin entry
+    }
+  }
+
+  if (process.env.NODE_ENV !== "production") {
+    origins.add("http://localhost:3000");
+    origins.add("http://127.0.0.1:3000");
+  }
+
+  return Array.from(origins);
+}
+
+/**
+ * Resolves the absolute application base URL strictly from allowlisted origins.
+ * Prevents Host / X-Forwarded-Host header poisoning of OAuth redirects.
  */
 export function getBaseUrl(request?: NextRequest): string {
-  // 1. If explicit environment variable is set and not localhost, prioritize it
-  const envUrl = process.env.NEXT_PUBLIC_APP_URL;
-  if (envUrl && !envUrl.includes("localhost") && !envUrl.includes("127.0.0.1")) {
-    const formatted = envUrl.startsWith("http") ? envUrl : `https://${envUrl}`;
-    return formatted.replace(/\/$/, "");
-  }
+  const allowed = getAllowedOrigins();
 
-  // 2. Derive from incoming request headers (handles Vercel reverse proxy / custom domains)
   if (request) {
-    const forwardedProto = request.headers.get("x-forwarded-proto");
-    const forwardedHost = request.headers.get("x-forwarded-host");
-    const host = forwardedHost || request.headers.get("host");
+    const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+    const host = forwardedHost || request.headers.get("host")?.trim();
+    const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
 
     if (host) {
-      const proto = forwardedProto || (host.includes("localhost") ? "http" : "https");
-      return `${proto}://${host}`.replace(/\/$/, "");
+      const proto =
+        forwardedProto === "http" || forwardedProto === "https"
+          ? forwardedProto
+          : host.includes("localhost") || host.startsWith("127.0.0.1")
+          ? "http"
+          : "https";
+      const candidateOrigin = `${proto}://${host}`;
+      if (allowed.includes(candidateOrigin)) {
+        return candidateOrigin;
+      }
     }
-
-    if (request.nextUrl?.origin) {
-      return request.nextUrl.origin.replace(/\/$/, "");
-    }
   }
 
-  // 3. Check Vercel system deployment URL
-  if (process.env.VERCEL_URL) {
-    return `https://${process.env.VERCEL_URL}`.replace(/\/$/, "");
-  }
-
-  if (envUrl) {
-    return envUrl.replace(/\/$/, "");
-  }
+  const nonLocal = allowed.find(
+    (origin) => !origin.includes("localhost") && !origin.includes("127.0.0.1")
+  );
+  if (nonLocal) return nonLocal;
+  if (allowed.length > 0) return allowed[0];
 
   return "http://localhost:3000";
 }
@@ -81,7 +106,7 @@ async function signState(dataString: string): Promise<string> {
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey(
     "raw",
-    encoder.encode(AUTH_SECRET),
+    encoder.encode(getAuthSecret()),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"]
@@ -105,7 +130,7 @@ async function verifyStateSignature(
     const encoder = new TextEncoder();
     const key = await crypto.subtle.importKey(
       "raw",
-      encoder.encode(AUTH_SECRET),
+      encoder.encode(getAuthSecret()),
       { name: "HMAC", hash: "SHA-256" },
       false,
       ["verify"]
@@ -158,7 +183,7 @@ export async function decodeOAuthState(
     const [dataString, signature] = parts;
     const isValid = await verifyStateSignature(dataString, signature);
     if (!isValid) {
-      console.warn("OAuth state signature verification failed (tampering detected)");
+      console.warn("OAuth state signature verification failed");
       return null;
     }
 
@@ -241,8 +266,7 @@ export async function exchangeGoogleCode(
   });
 
   if (!response.ok) {
-    const errorBody = await response.text();
-    console.error(`Google token exchange failed (${response.status}):`, errorBody);
+    console.error(`Google token exchange failed (${response.status})`);
     return null;
   }
 
@@ -266,7 +290,7 @@ export async function getGoogleUserInfo(
   });
 
   if (!response.ok) {
-    console.error("Failed to fetch Google userinfo:", await response.text());
+    console.error(`Failed to fetch Google userinfo (${response.status})`);
     return null;
   }
 

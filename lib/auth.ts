@@ -1,16 +1,34 @@
 import { cookies } from "next/headers";
 import { type NextRequest, NextResponse } from "next/server";
 import type { UserRole } from "@/types/user";
+export { sanitizeInternalRedirect } from "@/lib/utils";
 
 // Session cookie name
 export const SESSION_COOKIE = "farmconnect_session";
 
-const AUTH_SECRET =
-  process.env.NEXTAUTH_SECRET ||
-  process.env.AUTH_SECRET ||
-  "farmconnect_prod_hmac_sha256_secret_key_2026_secured";
+const PLACEHOLDER_PREFIXES = ["your-", "generate-with", "changeme", "replace-"];
+
+/**
+ * Returns the HMAC signing secret from environment variables.
+ * Never falls back to a hardcoded or placeholder value.
+ */
+export function getAuthSecret(): string {
+  const secret = (process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET || "").trim();
+  const lower = secret.toLowerCase();
+  if (
+    !secret ||
+    secret.length < 16 ||
+    PLACEHOLDER_PREFIXES.some((prefix) => lower.startsWith(prefix))
+  ) {
+    throw new Error(
+      "NEXTAUTH_SECRET (or AUTH_SECRET) must be set to a strong random secret (>= 16 chars)."
+    );
+  }
+  return secret;
+}
 
 export interface SessionPayload {
+  jti: string;
   userId: string;
   email: string;
   role: UserRole;
@@ -26,7 +44,7 @@ async function signPayload(dataString: string): Promise<string> {
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey(
     "raw",
-    encoder.encode(AUTH_SECRET),
+    encoder.encode(getAuthSecret()),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"]
@@ -50,7 +68,7 @@ async function verifySignature(
     const encoder = new TextEncoder();
     const key = await crypto.subtle.importKey(
       "raw",
-      encoder.encode(AUTH_SECRET),
+      encoder.encode(getAuthSecret()),
       { name: "HMAC", hash: "SHA-256" },
       false,
       ["verify"]
@@ -68,13 +86,14 @@ async function verifySignature(
 }
 
 /**
- * Creates a cryptographically signed HMAC-SHA256 session token.
+ * Creates a cryptographically signed HMAC-SHA256 session token with a unique jti.
  */
 export async function createSessionToken(
-  payload: Omit<SessionPayload, "exp">
+  payload: Omit<SessionPayload, "exp" | "jti">
 ): Promise<string> {
   const sessionData: SessionPayload = {
     ...payload,
+    jti: crypto.randomUUID(),
     exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 7, // 7 days
   };
 
@@ -84,8 +103,7 @@ export async function createSessionToken(
 }
 
 /**
- * Verifies the HMAC-SHA256 signature and expiration of a session token.
- * Rejects unsigned, malformed, or tampered tokens.
+ * Verifies the HMAC-SHA256 signature and expiration of a session token (Edge-safe).
  */
 export async function decodeSessionToken(
   token: string
@@ -95,22 +113,28 @@ export async function decodeSessionToken(
 
     const parts = token.split(".");
     if (parts.length !== 2) {
-      return null; // Reject unsigned legacy or malformed tokens
+      return null;
     }
 
     const [dataString, signature] = parts;
     const isValid = await verifySignature(dataString, signature);
 
     if (!isValid) {
-      return null; // Cryptographic signature mismatch (tampering detected)
+      return null;
     }
 
     const decoded = JSON.parse(
       Buffer.from(dataString, "base64url").toString("utf-8")
     );
 
-    if (decoded.exp < Math.floor(Date.now() / 1000)) {
-      return null; // Expired session
+    if (
+      !decoded ||
+      typeof decoded.exp !== "number" ||
+      !decoded.jti ||
+      !decoded.userId ||
+      decoded.exp < Math.floor(Date.now() / 1000)
+    ) {
+      return null;
     }
 
     return decoded as SessionPayload;
@@ -143,6 +167,8 @@ export function setSessionCookie(
 export function clearSessionCookie(response: NextResponse): NextResponse {
   response.cookies.set(SESSION_COOKIE, "", {
     httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
     maxAge: 0,
     path: "/",
   });
@@ -163,7 +189,8 @@ export function requireRole(
 }
 
 /**
- * Gets session from a request (for middleware/API routes)
+ * Gets session from a request (Edge-safe, for middleware).
+ * API routes should use getVerifiedSession() from @/lib/session-server to also check server-side revocation.
  */
 export async function getSessionFromRequest(
   request: NextRequest

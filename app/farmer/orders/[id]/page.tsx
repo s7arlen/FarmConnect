@@ -1,14 +1,23 @@
 "use client";
 
-import React, { useState } from "react";
-import { useParams, notFound, useRouter } from "next/navigation";
+import React, { useEffect, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeft, CheckCircle, XCircle, Package, Leaf } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { PageLoader } from "@/components/shared/LoadingSpinner";
 import { DEMO_ORDERS } from "@/data/demo";
 import {
   formatCurrency,
@@ -27,7 +36,7 @@ const ACTION_LABELS: Record<string, string> = {
   PREPARING: "Mark Preparing",
   READY: "Mark Ready",
   COMPLETED: "Mark Completed",
-  CANCELLED: "Cancel",
+  CANCELLED: "Cancel Order",
 };
 
 const ACTION_VARIANTS: Record<string, "default" | "destructive" | "outline" | "warning"> = {
@@ -43,49 +52,67 @@ export default function FarmerOrderDetailPage() {
   const params = useParams();
   const router = useRouter();
   const orderId = typeof params?.id === "string" ? params.id : "";
-  const [order, setOrder] = useState<Order | null>(() => {
-    return (DEMO_ORDERS.find((o) => o.id === orderId) as Order) || null;
-  });
+  const [order, setOrder] = useState<Order | null>(null);
+  const [loadingOrder, setLoadingOrder] = useState(true);
   const [loading, setLoading] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<OrderStatus | null>(null);
+  const [brokenImgIds, setBrokenImgIds] = useState<Record<string, boolean>>({});
 
-  React.useEffect(() => {
-    if (!orderId) return;
-    const staticDemo = DEMO_ORDERS.find((o) => o.id === orderId);
-    if (staticDemo) {
-      setOrder(staticDemo);
+  useEffect(() => {
+    if (!orderId) {
+      setLoadingOrder(false);
       return;
     }
 
-    try {
-      const cached = localStorage.getItem(`order_${orderId}`);
-      if (cached) {
-        setOrder(JSON.parse(cached));
+    let cancelled = false;
+
+    async function loadOrder() {
+      try {
+        const res = await fetch(`/api/orders/${orderId}`);
+        if (cancelled) return;
+
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.order) {
+            setOrder(data.order);
+            return;
+          }
+        }
+      } catch {
+        // Fallback below if offline or demo
+      }
+
+      if (cancelled) return;
+
+      const staticDemo = DEMO_ORDERS.find((o) => o.id === orderId);
+      if (staticDemo) {
+        setOrder(staticDemo as Order);
         return;
       }
-    } catch {}
 
-    fetch(`/api/orders/${orderId}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data?.order) setOrder(data.order);
-        else if (orderId.startsWith("demo-order-") || orderId.startsWith("order_")) {
-          setOrder({
-            id: orderId,
-            buyerId: "demo-buyer-1",
-            farmerId: "demo-farmer-1",
-            totalAmount: 350,
-            fulfillmentMethod: "PICKUP",
-            status: "REQUESTED",
-            paymentMethod: "COD",
-            paymentStatus: "PENDING",
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            buyerName: "Demo Buyer",
-            items: [],
-          });
+      try {
+        const cached = localStorage.getItem(`order_${orderId}`);
+        if (cached) {
+          setOrder(JSON.parse(cached));
+          return;
         }
-      });
+      } catch {
+        // ignore storage parse error
+      }
+    }
+
+    loadOrder().finally(() => {
+      if (!cancelled) setLoadingOrder(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [orderId]);
+
+  if (loadingOrder) {
+    return <PageLoader />;
+  }
 
   if (!order) {
     return (
@@ -94,8 +121,8 @@ export default function FarmerOrderDetailPage() {
         <p className="text-sm text-brand-muted">
           We couldn&apos;t find this order in your farmer dashboard.
         </p>
-        <Link href="/farmer/orders">
-          <Button>Back to Orders</Button>
+        <Link href="/farmer/orders" className={buttonVariants()}>
+          Back to Orders
         </Link>
       </div>
     );
@@ -104,9 +131,10 @@ export default function FarmerOrderDetailPage() {
   const nextStatuses = getNextOrderStatuses(order.status);
 
   async function markPaymentReceived() {
+    if (!order) return;
     setLoading("PAYMENT");
     try {
-      const response = await fetch(`/api/orders/${order!.id}/status`, {
+      const response = await fetch(`/api/orders/${order.id}/status`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ paymentStatus: "PAID" }),
@@ -126,17 +154,32 @@ export default function FarmerOrderDetailPage() {
     }
   }
 
-  async function updateStatus(newStatus: string) {
+  async function updateStatus(newStatus: OrderStatus) {
+    if (!order) return;
     setLoading(newStatus);
     try {
-      const response = await fetch(`/api/orders/${order!.id}/status`, {
+      const response = await fetch(`/api/orders/${order.id}/status`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: newStatus }),
       });
 
       if (response.ok) {
-        setOrder((prev) => prev ? { ...prev, status: newStatus as OrderStatus } : prev);
+        const resData = await response.json().catch(() => ({}));
+        const nextPaymentStatus =
+          resData.order?.paymentStatus ||
+          (newStatus === "COMPLETED" ? "PAID" : order.paymentStatus);
+
+        setOrder((prev) =>
+          prev
+            ? {
+                ...prev,
+                status: newStatus,
+                paymentStatus: nextPaymentStatus,
+              }
+            : prev
+        );
+        setConfirmAction(null);
         toast.success(`Order ${getOrderStatusLabel(newStatus).toLowerCase()}`);
 
         if (newStatus === "COMPLETED") {
@@ -151,6 +194,14 @@ export default function FarmerOrderDetailPage() {
     } finally {
       setLoading(null);
     }
+  }
+
+  function handleActionClick(status: OrderStatus) {
+    if (status === "REJECTED" || status === "CANCELLED") {
+      setConfirmAction(status);
+      return;
+    }
+    updateStatus(status);
   }
 
   return (
@@ -179,7 +230,7 @@ export default function FarmerOrderDetailPage() {
           <h2 className="font-semibold text-brand-text text-sm mb-3">Buyer Details</h2>
           <div className="flex items-center justify-between text-sm">
             <span className="text-brand-muted">Name</span>
-            <span className="font-medium text-brand-text">{order.buyerName}</span>
+            <span className="font-medium text-brand-text">{order.buyerName || "Buyer"}</span>
           </div>
           <div className="flex items-center justify-between text-sm">
             <span className="text-brand-muted">Fulfillment</span>
@@ -250,6 +301,7 @@ export default function FarmerOrderDetailPage() {
           {order.paymentStatus !== "PAID" && (
             <div className="pt-2">
               <Button
+                type="button"
                 variant="outline"
                 size="sm"
                 onClick={markPaymentReceived}
@@ -269,34 +321,42 @@ export default function FarmerOrderDetailPage() {
         <CardContent className="p-5">
           <h2 className="font-semibold text-brand-text text-sm mb-4">Items Ordered</h2>
           <div className="space-y-3">
-            {order.items?.map((item: any) => (
-              <div key={item.id} className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg overflow-hidden bg-brand-light flex-shrink-0">
-                  {item.productImage ? (
-                    <Image
-                      src={item.productImage}
-                      alt={item.productName || ""}
-                      width={40}
-                      height={40}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-emerald-50 text-emerald-600">
-                      <Leaf className="w-4 h-4 stroke-[1.8]" />
-                    </div>
-                  )}
-                </div>
-                <div className="flex-1">
-                  <p className="font-medium text-brand-text text-sm">{item.productName}</p>
-                  <p className="text-xs text-brand-muted">
-                    {item.quantity} × {formatCurrency(item.unitPrice)}
+            {order.items?.map((item) => {
+              const hasImage = Boolean(item.productImage && !brokenImgIds[item.id]);
+              return (
+                <div key={item.id} className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-lg overflow-hidden bg-brand-light flex-shrink-0">
+                    {hasImage ? (
+                      <Image
+                        src={item.productImage!}
+                        alt={item.productName || ""}
+                        width={40}
+                        height={40}
+                        className="w-full h-full object-cover"
+                        onError={() =>
+                          setBrokenImgIds((prev) => ({ ...prev, [item.id]: true }))
+                        }
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center bg-emerald-50 text-emerald-600">
+                        <Leaf className="w-4 h-4 stroke-[1.8]" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium text-brand-text text-sm truncate">
+                      {item.productName}
+                    </p>
+                    <p className="text-xs text-brand-muted">
+                      {item.quantity} × {formatCurrency(item.unitPrice)}
+                    </p>
+                  </div>
+                  <p className="font-semibold text-brand-text text-sm">
+                    {formatCurrency(item.subtotal)}
                   </p>
                 </div>
-                <p className="font-semibold text-brand-text text-sm">
-                  {formatCurrency(item.subtotal)}
-                </p>
-              </div>
-            ))}
+              );
+            })}
           </div>
           <Separator className="my-3" />
           <div className="flex justify-between font-bold text-brand-text">
@@ -315,13 +375,16 @@ export default function FarmerOrderDetailPage() {
               {nextStatuses.map((status) => (
                 <Button
                   key={status}
+                  type="button"
                   variant={ACTION_VARIANTS[status] || "outline"}
-                  onClick={() => updateStatus(status)}
+                  onClick={() => handleActionClick(status as OrderStatus)}
                   loading={loading === status}
                   className="gap-2"
                 >
                   {status === "ACCEPTED" && <CheckCircle className="w-4 h-4" />}
-                  {status === "REJECTED" && <XCircle className="w-4 h-4" />}
+                  {(status === "REJECTED" || status === "CANCELLED") && (
+                    <XCircle className="w-4 h-4" />
+                  )}
                   {["PREPARING", "READY", "COMPLETED"].includes(status) && (
                     <Package className="w-4 h-4" />
                   )}
@@ -332,6 +395,40 @@ export default function FarmerOrderDetailPage() {
           </CardContent>
         </Card>
       )}
+
+      <Dialog open={Boolean(confirmAction)} onOpenChange={(open) => !open && setConfirmAction(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {confirmAction === "REJECTED" ? "Reject Order?" : "Cancel Order?"}
+            </DialogTitle>
+            <DialogDescription>
+              Are you sure you want to{" "}
+              {confirmAction === "REJECTED" ? "reject" : "cancel"} order #
+              {order.id.slice(0, 12).toUpperCase()}? Any reserved stock will be restored for other
+              buyers.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmAction(null)}
+              disabled={Boolean(loading)}
+            >
+              Keep Order
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => confirmAction && updateStatus(confirmAction)}
+              loading={Boolean(loading)}
+            >
+              {confirmAction === "REJECTED" ? "Yes, Reject Order" : "Yes, Cancel Order"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

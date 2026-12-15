@@ -5,6 +5,7 @@ import {
   OAUTH_STATE_COOKIE,
   isGoogleOAuthConfigured,
 } from "@/lib/oauth";
+import { sanitizeInternalRedirect } from "@/lib/auth";
 import type { UserRole } from "@/types/user";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +16,10 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = request.nextUrl;
     const roleParam = searchParams.get("role")?.toUpperCase();
-    const returnTo = searchParams.get("returnTo") || undefined;
+    const rawReturnTo = searchParams.get("returnTo");
+    const returnTo = rawReturnTo
+      ? sanitizeInternalRedirect(rawReturnTo, "") || undefined
+      : undefined;
 
     const allowedRoles: UserRole[] = ["BUYER", "FARMER", "BULK_BUYER"];
     const role: UserRole = allowedRoles.includes(roleParam as UserRole)
@@ -26,7 +30,9 @@ export async function GET(request: NextRequest) {
       return NextResponse.redirect(
         new URL(
           "/login?error=" +
-            encodeURIComponent("Google OAuth is not configured. Please add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to environment variables."),
+            encodeURIComponent(
+              "Google OAuth is not configured. Please add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to environment variables."
+            ),
           baseUrl
         )
       );
@@ -50,8 +56,8 @@ export async function GET(request: NextRequest) {
     });
 
     return response;
-  } catch (error) {
-    console.error("Error initiating Google OAuth:", error);
+  } catch {
+    console.error("Error initiating Google OAuth");
     return NextResponse.redirect(
       new URL("/login?error=oauth_init_failed", baseUrl)
     );

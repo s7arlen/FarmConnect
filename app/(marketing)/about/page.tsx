@@ -13,8 +13,8 @@ export default function AboutPage() {
         <div className="container-page max-w-4xl">
           <div className="text-center mb-14">
             <p className="text-brand-green text-sm font-semibold uppercase tracking-wide mb-2">Our Story</p>
-            <h1 className="text-5xl font-bold text-brand-text mb-4">About FarmConnect</h1>
-            <p className="text-xl text-brand-muted max-w-2xl mx-auto leading-relaxed">
+            <h1 className="text-3xl sm:text-5xl font-bold text-brand-text mb-4">About FarmConnect</h1>
+            <p className="text-base sm:text-xl text-brand-muted max-w-2xl mx-auto leading-relaxed">
               We believe that the freshest food comes from knowing the farmer who grew it.
               FarmConnect was built to remove unnecessary layers between local farms and the people who need their produce.
             </p>
@@ -33,7 +33,7 @@ export default function AboutPage() {
                   <div className="w-10 h-10 rounded-xl bg-brand-light flex items-center justify-center mb-4">
                     <Icon className="w-5 h-5 text-brand-green" />
                   </div>
-                  <h3 className="font-bold text-brand-text mb-2">{item.title}</h3>
+                  <h2 className="font-bold text-brand-text mb-2 text-base">{item.title}</h2>
                   <p className="text-brand-muted text-sm leading-relaxed">{item.desc}</p>
                 </div>
               );

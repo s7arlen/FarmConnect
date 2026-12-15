@@ -1,22 +1,42 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionFromRequest, requireRole } from "@/lib/auth";
-import { bulkRequestSchema } from "@/lib/validations";
+import { requireRole } from "@/lib/auth";
+import { getVerifiedSession } from "@/lib/session-server";
+import { bulkRequestSchema, paginationQuerySchema } from "@/lib/validations";
 import { computeMatchScore } from "@/lib/matching";
+import { calculateDistance } from "@/lib/utils";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import type { BulkRequest } from "@/types/bulkRequest";
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await getSessionFromRequest(request);
+    const session = await getVerifiedSession(request);
     if (!session) {
       return NextResponse.json({ error: "Authentication required" }, { status: 401 });
     }
 
+    const { searchParams } = new URL(request.url);
+    const pagination = paginationQuerySchema.safeParse({
+      page: searchParams.get("page") ?? undefined,
+      limit: searchParams.get("limit") ?? undefined,
+    });
+    const page = pagination.success ? pagination.data.page : 1;
+    const limit = pagination.success ? pagination.data.limit : 20;
+
     try {
       const { db } = await import("@/db");
-      const { bulkRequests, users } = await import("@/db/schema");
-      const { eq, desc } = await import("drizzle-orm");
+      const { bulkRequests, bulkMatches, bulkOffers, farmers, users } = await import("@/db/schema");
+      const { eq, desc, inArray } = await import("drizzle-orm");
 
-      let query = db
+      let condition;
+      if (session.role === "BUYER" || session.role === "BULK_BUYER") {
+        condition = eq(bulkRequests.buyerId, session.userId);
+      } else if (session.role === "FARMER") {
+        condition = eq(bulkRequests.status, "OPEN");
+      } else if (session.role !== "ADMIN") {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+
+      const rows = await db
         .select({
           id: bulkRequests.id,
           buyerId: bulkRequests.buyerId,
@@ -33,20 +53,76 @@ export async function GET(request: NextRequest) {
         })
         .from(bulkRequests)
         .leftJoin(users, eq(bulkRequests.buyerId, users.id))
-        .orderBy(desc(bulkRequests.createdAt));
+        .where(condition)
+        .orderBy(desc(bulkRequests.createdAt))
+        .limit(limit)
+        .offset((page - 1) * limit);
 
-      let rows;
-      if (session.role === "BULK_BUYER" || session.role === "BUYER") {
-        rows = await query.where(eq(bulkRequests.buyerId, session.userId));
-      } else if (session.role === "FARMER") {
-        rows = await query.where(eq(bulkRequests.status, "OPEN"));
-      } else {
-        rows = await query;
+      const reqIds = rows.map((r) => r.id);
+      const matchCounts: Record<string, number> = {};
+      const offerCounts: Record<string, number> = {};
+      const myOffersByReq: Record<string, { id: string; status: string; offeredPrice: string; offeredQuantity: number }> = {};
+
+      if (reqIds.length > 0) {
+        const [allMatches, allOffers] = await Promise.all([
+          db
+            .select({ requestId: bulkMatches.requestId, farmerId: bulkMatches.farmerId, matchScore: bulkMatches.matchScore })
+            .from(bulkMatches)
+            .where(inArray(bulkMatches.requestId, reqIds)),
+          db
+            .select({
+              id: bulkOffers.id,
+              requestId: bulkOffers.requestId,
+              farmerId: bulkOffers.farmerId,
+              status: bulkOffers.status,
+              offeredPrice: bulkOffers.offeredPrice,
+              offeredQuantity: bulkOffers.offeredQuantity,
+            })
+            .from(bulkOffers)
+            .where(inArray(bulkOffers.requestId, reqIds)),
+        ]);
+
+        for (const m of allMatches) {
+          matchCounts[m.requestId] = (matchCounts[m.requestId] || 0) + 1;
+        }
+        for (const o of allOffers) {
+          offerCounts[o.requestId] = (offerCounts[o.requestId] || 0) + 1;
+        }
+
+        if (session.role === "FARMER") {
+          let farmerId = session.farmerId;
+          if (!farmerId) {
+            const [f] = await db
+              .select({ id: farmers.id })
+              .from(farmers)
+              .where(eq(farmers.userId, session.userId));
+            farmerId = f?.id;
+          }
+          if (farmerId) {
+            for (const o of allOffers) {
+              if (o.farmerId === farmerId) {
+                myOffersByReq[o.requestId] = o;
+              }
+            }
+          }
+        }
       }
 
-      return NextResponse.json({ requests: rows });
+      const enriched = rows.map((r) => ({
+        ...r,
+        matchCount: matchCounts[r.id] || 0,
+        offerCount: offerCounts[r.id] || 0,
+        myOffer: myOffersByReq[r.id] || null,
+      }));
+
+      return NextResponse.json({ requests: enriched, page, limit });
     } catch {
-      // In-memory demo fallback
+      if (process.env.NODE_ENV === "production") {
+        return NextResponse.json(
+          { error: "Failed to fetch bulk requests" },
+          { status: 503 }
+        );
+      }
       const demoReqs = [
         {
           id: "r1",
@@ -73,19 +149,28 @@ export async function GET(request: NextRequest) {
           createdAt: new Date(),
         },
       ];
-      return NextResponse.json({ requests: demoReqs });
+      return NextResponse.json({ requests: demoReqs, page, limit });
     }
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Failed to fetch bulk requests" }, { status: 500 });
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await getSessionFromRequest(request);
+    const session = await getVerifiedSession(request);
     const { authorized, error } = requireRole(session, ["BUYER", "BULK_BUYER", "ADMIN"]);
-    if (!authorized) {
+    if (!authorized || !session) {
       return NextResponse.json({ error }, { status: 403 });
+    }
+
+    const clientIp = getClientIp(request.headers);
+    const rateLimit = await checkRateLimit(`bulk_req_${session.userId}_${clientIp}`, 10, 15 * 60 * 1000);
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { error: "Too many bulk requests. Please wait before submitting another." },
+        { status: 429 }
+      );
     }
 
     const body = await request.json();
@@ -107,7 +192,7 @@ export async function POST(request: NextRequest) {
       const [newRequest] = await db
         .insert(bulkRequests)
         .values({
-          buyerId: session!.userId,
+          buyerId: session.userId,
           productName: reqData.productName,
           quantity: reqData.quantity,
           unit: reqData.unit,
@@ -119,13 +204,12 @@ export async function POST(request: NextRequest) {
         })
         .returning();
 
-      // Run matching engine
       const allFarmers = await db.select().from(farmers);
       const allProducts = await db.select().from(products);
 
       const targetReq: BulkRequest = {
         id: newRequest.id,
-        buyerId: session!.userId,
+        buyerId: session.userId,
         productName: newRequest.productName,
         quantity: newRequest.quantity,
         unit: newRequest.unit,
@@ -138,9 +222,17 @@ export async function POST(request: NextRequest) {
         updatedAt: newRequest.updatedAt,
       };
 
+      // Default buyer cluster reference (Bantwal) when explicit coordinates aren't supplied
+      const refLat = typeof body?.latitude === "number" ? body.latitude : 12.8914;
+      const refLng = typeof body?.longitude === "number" ? body.longitude : 75.0352;
+
       const matchedResults = allFarmers
         .map((farmer) => {
           const farmerProds = allProducts.filter((p) => p.farmerId === farmer.id);
+          const distanceKm =
+            typeof farmer.latitude === "number" && typeof farmer.longitude === "number"
+              ? calculateDistance(refLat, refLng, farmer.latitude, farmer.longitude)
+              : undefined;
           const scored = computeMatchScore(
             targetReq,
             {
@@ -153,6 +245,7 @@ export async function POST(request: NextRequest) {
               establishedYear: farmer.establishedYear ?? undefined,
               latitude: farmer.latitude ?? undefined,
               longitude: farmer.longitude ?? undefined,
+              distanceKm,
             } as Parameters<typeof computeMatchScore>[1],
             farmerProds.map((p) => ({
               ...p,
@@ -169,7 +262,6 @@ export async function POST(request: NextRequest) {
         .filter((m) => m.matchScore > 20)
         .sort((a, b) => b.matchScore - a.matchScore);
 
-      // Save top matches
       if (matchedResults.length > 0) {
         await db.insert(bulkMatches).values(
           matchedResults.map((m) => ({
@@ -189,11 +281,16 @@ export async function POST(request: NextRequest) {
         { status: 201 }
       );
     } catch {
-      // Demo mode matching
+      if (process.env.NODE_ENV === "production") {
+        return NextResponse.json(
+          { error: "Failed to create bulk requirement" },
+          { status: 503 }
+        );
+      }
       const { DEMO_FARMERS, DEMO_PRODUCTS } = await import("@/data/demo");
       const mockReq: BulkRequest = {
         id: `demo-req-${Date.now()}`,
-        buyerId: session!.userId,
+        buyerId: session.userId,
         productName: reqData.productName,
         quantity: reqData.quantity,
         unit: reqData.unit,
@@ -208,7 +305,11 @@ export async function POST(request: NextRequest) {
 
       const matchedResults = DEMO_FARMERS.map((farmer) => {
         const farmerProds = DEMO_PRODUCTS.filter((p) => p.farmerId === farmer.id);
-        const scored = computeMatchScore(mockReq, farmer as Parameters<typeof computeMatchScore>[1], farmerProds);
+        const scored = computeMatchScore(
+          mockReq,
+          farmer as Parameters<typeof computeMatchScore>[1],
+          farmerProds
+        );
         return { farmer, ...scored };
       }).sort((a, b) => b.matchScore - a.matchScore);
 
@@ -220,7 +321,10 @@ export async function POST(request: NextRequest) {
         { status: 201 }
       );
     }
-  } catch (error) {
-    return NextResponse.json({ error: "Failed to create bulk requirement" }, { status: 500 });
+  } catch {
+    return NextResponse.json(
+      { error: "Failed to create bulk requirement" },
+      { status: 500 }
+    );
   }
 }

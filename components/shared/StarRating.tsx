@@ -32,8 +32,13 @@ export default function StarRating({
   };
 
   return (
-    <div className={cn("flex items-center gap-1", className)}>
-      <div className="flex items-center gap-0.5">
+    <div
+      className={cn("flex items-center gap-1", className)}
+      aria-label={`Rated ${rating.toFixed(1)} out of ${max} stars${
+        reviewCount !== undefined ? `, ${reviewCount} reviews` : ""
+      }`}
+    >
+      <div className="flex items-center gap-0.5" aria-hidden="true">
         {Array.from({ length: max }).map((_, i) => (
           <Star
             key={i}

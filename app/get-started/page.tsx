@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Leaf, Sprout, Users, ShieldCheck } from "lucide-react";
+import { BrandLogo } from "@/components/shared/BrandLogo";
 
 export default function WelcomePage() {
   const router = useRouter();
@@ -43,24 +44,11 @@ export default function WelcomePage() {
         {/* Full-Width Desktop Header */}
         <header className="w-full max-w-7xl mx-auto px-8 pt-8 flex items-center justify-between">
           <Link
-            href="/"
-            className="flex items-center gap-3 group focus:outline-hidden focus:ring-2 focus:ring-[#53832F] rounded-xl"
+            href="/?guest=1"
+            className="flex items-center gap-3 group focus:outline-none focus:ring-2 focus:ring-[#53832F] rounded-xl"
             aria-label="FarmConnect Home"
           >
-            <div className="w-11 h-11 rounded-2xl bg-[#53832F] flex items-center justify-center shadow-lg border border-white/20 group-hover:scale-105 transition-transform">
-              <svg
-                viewBox="0 0 24 24"
-                className="w-6 h-6 text-white"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
-                <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
-              </svg>
-            </div>
+            <BrandLogo size="xl" className="shadow-lg group-hover:scale-105 transition-transform" />
             <div>
               <span className="text-2xl font-black tracking-tight text-white drop-shadow-md block leading-tight">
                 FarmConnect
@@ -78,10 +66,10 @@ export default function WelcomePage() {
             </span>
             <Link
               href="/login"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-sm backdrop-blur-md transition-all shadow-xs group"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-sm backdrop-blur-md transition-all shadow-sm group"
             >
               <span>Log in</span>
-              <ArrowRight className="w-4 h-4 text-[#D6F0C7] group-hover:translate-x-1 transition-transform" />
+              <ArrowRight className="w-4 h-4 text-[#D6F0C7] group-hover:translate-x-1 transition-transform" aria-hidden="true" />
             </Link>
           </div>
         </header>
@@ -91,7 +79,7 @@ export default function WelcomePage() {
           
           {/* Left Column: Bold Headline & Actions */}
           <div className="max-w-2xl text-white">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#53832F]/30 border border-[#7CB85C]/40 text-[#D6F0C7] text-xs font-semibold uppercase tracking-wider mb-6 backdrop-blur-xs">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#53832F]/30 border border-[#7CB85C]/40 text-[#D6F0C7] text-xs font-semibold uppercase tracking-wider mb-6 backdrop-blur-sm">
               <Leaf className="w-3.5 h-3.5 stroke-[2.2]" />
               <span>Direct Local Agriculture</span>
             </div>
@@ -144,10 +132,10 @@ export default function WelcomePage() {
 
           {/* Right Column: 3 Frosted Feature Pillar Cards */}
           <div className="w-full max-w-md bg-[#0F2612]/75 backdrop-blur-xl rounded-3xl border border-white/15 p-8 shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
-            <h3 className="text-lg font-bold text-white tracking-tight mb-1">
+            <h2 className="text-lg font-bold text-white tracking-tight mb-1">
               Why Choose FarmConnect?
-            </h3>
-            <p className="text-xs text-white/70 mb-6">
+            </h2>
+            <p className="text-xs text-white/75 mb-6">
               A transparent, fair food ecosystem for growers and families.
             </p>
 
@@ -155,10 +143,10 @@ export default function WelcomePage() {
               {/* Pillar 1 */}
               <div className="flex items-start gap-4 p-3.5 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 transition-colors">
                 <div className="w-10 h-10 rounded-xl bg-[#53832F] flex items-center justify-center shrink-0 shadow-sm text-white">
-                  <Sprout className="w-5 h-5" />
+                  <Sprout className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <div>
-                  <h4 className="text-sm font-bold text-[#E2F4D5]">Discover local produce</h4>
+                  <h3 className="text-sm font-bold text-[#E2F4D5]">Discover local produce</h3>
                   <p className="text-xs text-white/80 leading-relaxed mt-0.5">
                     Search farm-fresh seasonal harvests harvested today by growers near you.
                   </p>
@@ -168,10 +156,10 @@ export default function WelcomePage() {
               {/* Pillar 2 */}
               <div className="flex items-start gap-4 p-3.5 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 transition-colors">
                 <div className="w-10 h-10 rounded-xl bg-[#53832F] flex items-center justify-center shrink-0 shadow-sm text-white">
-                  <ShieldCheck className="w-5 h-5" />
+                  <ShieldCheck className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <div>
-                  <h4 className="text-sm font-bold text-[#E2F4D5]">Buy directly from farmers</h4>
+                  <h3 className="text-sm font-bold text-[#E2F4D5]">Buy directly from farmers</h3>
                   <p className="text-xs text-white/80 leading-relaxed mt-0.5">
                     100% transparent pricing. Farmers earn fair compensation without broker cuts.
                   </p>
@@ -181,10 +169,10 @@ export default function WelcomePage() {
               {/* Pillar 3 */}
               <div className="flex items-start gap-4 p-3.5 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 transition-colors">
                 <div className="w-10 h-10 rounded-xl bg-[#53832F] flex items-center justify-center shrink-0 shadow-sm text-white">
-                  <Users className="w-5 h-5" />
+                  <Users className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <div>
-                  <h4 className="text-sm font-bold text-[#E2F4D5]">Support your community</h4>
+                  <h3 className="text-sm font-bold text-[#E2F4D5]">Support your community</h3>
                   <p className="text-xs text-white/80 leading-relaxed mt-0.5">
                     Keep resources local and build sustainable, resilient regional food supplies.
                   </p>
@@ -246,24 +234,11 @@ export default function WelcomePage() {
           {/* Mobile Header Bar */}
           <header className="relative z-20 flex items-center justify-between px-5 pt-4 sm:pt-6">
             <Link
-              href="/"
-              className="flex items-center gap-2 group focus:outline-hidden focus:ring-2 focus:ring-[#53832F] rounded-lg"
+              href="/?guest=1"
+              className="flex items-center gap-2 group focus:outline-none focus:ring-2 focus:ring-[#53832F] rounded-lg"
               aria-label="FarmConnect Home"
             >
-              <div className="w-8 h-8 rounded-xl bg-[#4D8337] flex items-center justify-center shadow-xs border border-white/40 group-hover:scale-105 transition-transform">
-                <svg
-                  viewBox="0 0 24 24"
-                  className="w-5 h-5 text-white"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
-                  <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
-                </svg>
-              </div>
+              <BrandLogo size="sm" className="group-hover:scale-105 transition-transform" />
               <span className="text-[#1C3617] font-extrabold text-lg tracking-tight">
                 FarmConnect
               </span>
@@ -316,9 +291,9 @@ export default function WelcomePage() {
           <div className="grid grid-cols-3 gap-2.5 sm:gap-3 py-2 sm:py-3">
             
             {/* Feature 1 */}
-            <div className="flex flex-col items-center text-center p-2.5 sm:p-3 rounded-2xl bg-white/80 border border-[#D5E5CD] shadow-2xs">
-              <div className="w-9 h-9 rounded-xl bg-[#EAF5E1] text-[#4D8337] flex items-center justify-center mb-1.5 shadow-2xs">
-                <svg viewBox="0 0 24 24" className="w-5 h-5" fill="currentColor">
+            <div className="flex flex-col items-center text-center p-2.5 sm:p-3 rounded-2xl bg-white/80 border border-[#D5E5CD] shadow-sm">
+              <div className="w-9 h-9 rounded-xl bg-[#EAF5E1] text-[#4D8337] flex items-center justify-center mb-1.5 shadow-sm">
+                <svg viewBox="0 0 24 24" className="w-5 h-5" fill="currentColor" aria-hidden="true">
                   <path d="M6 19h12a1 1 0 0 1 0 2H6a1 1 0 0 1 0-2z" />
                   <path d="M11 12.5V19h2v-6.5c0-.1 0-.2 0-.3 2.7-.4 5.5-2.2 6.5-6.2.2-.9-.7-1.7-1.6-1.4-3.6 1.1-5.4 3.5-5.9 5.8-.5-2.3-2.3-4.7-5.9-5.8-.9-.3-1.8.5-1.6 1.4 1 4 3.8 5.8 6.5 6.2v.3z" />
                 </svg>
@@ -332,9 +307,9 @@ export default function WelcomePage() {
             </div>
 
             {/* Feature 2 */}
-            <div className="flex flex-col items-center text-center p-2.5 sm:p-3 rounded-2xl bg-white/80 border border-[#D5E5CD] shadow-2xs">
-              <div className="w-9 h-9 rounded-xl bg-[#EAF5E1] text-[#4D8337] flex items-center justify-center mb-1.5 shadow-2xs">
-                <svg viewBox="0 0 24 24" className="w-5 h-5" fill="currentColor">
+            <div className="flex flex-col items-center text-center p-2.5 sm:p-3 rounded-2xl bg-white/80 border border-[#D5E5CD] shadow-sm">
+              <div className="w-9 h-9 rounded-xl bg-[#EAF5E1] text-[#4D8337] flex items-center justify-center mb-1.5 shadow-sm">
+                <svg viewBox="0 0 24 24" className="w-5 h-5" fill="currentColor" aria-hidden="true">
                   <path d="M3 10c0-.6.4-1 1-1h16a1 1 0 1 1 0 2H4a1 1 0 0 1-1-1z" />
                   <path d="M7 9l1-4.2C8.2 3.8 9.1 3 10.1 3h3.8c1 0 1.9.8 2.1 1.8L17 9H7z" />
                   <circle cx="12" cy="13.5" r="2.8" />
@@ -350,9 +325,9 @@ export default function WelcomePage() {
             </div>
 
             {/* Feature 3 */}
-            <div className="flex flex-col items-center text-center p-2.5 sm:p-3 rounded-2xl bg-white/80 border border-[#D5E5CD] shadow-2xs">
-              <div className="w-9 h-9 rounded-xl bg-[#EAF5E1] text-[#4D8337] flex items-center justify-center mb-1.5 shadow-2xs">
-                <svg viewBox="0 0 24 24" className="w-5 h-5" fill="currentColor">
+            <div className="flex flex-col items-center text-center p-2.5 sm:p-3 rounded-2xl bg-white/80 border border-[#D5E5CD] shadow-sm">
+              <div className="w-9 h-9 rounded-xl bg-[#EAF5E1] text-[#4D8337] flex items-center justify-center mb-1.5 shadow-sm">
+                <svg viewBox="0 0 24 24" className="w-5 h-5" fill="currentColor" aria-hidden="true">
                   <circle cx="12" cy="7" r="2.5" />
                   <path d="M8.5 17c0-2.2 1.6-3.8 3.5-3.8s3.5 1.6 3.5 3.8H8.5z" />
                   <circle cx="6.5" cy="9.5" r="2" />

@@ -3,9 +3,13 @@
 import React from "react";
 import { Users, ShoppingBag, Handshake } from "lucide-react";
 import { useLanguageStore } from "@/store/languageStore";
+import { useMounted } from "@/lib/useMounted";
 
 export default function TrustStatsCard() {
-  const { language, t } = useLanguageStore();
+  const mounted = useMounted();
+  const { language } = useLanguageStore();
+
+  const activeLanguage = mounted ? language : "en";
 
   const statLabels = {
     en: {
@@ -25,7 +29,7 @@ export default function TrustStatsCard() {
     },
   };
 
-  const currentLabels = statLabels[language] || statLabels.en;
+  const currentLabels = statLabels[activeLanguage] || statLabels.en;
 
   const stats = [
     {
@@ -46,7 +50,7 @@ export default function TrustStatsCard() {
   ];
 
   return (
-    <div className="bg-brand-light/60 border border-brand-border/80 rounded-2xl p-4 shadow-2xs">
+    <div className="bg-brand-light/60 border border-brand-border/80 rounded-2xl p-4 shadow-sm">
       <div className="grid grid-cols-3 divide-x divide-brand-border/60">
         {stats.map((stat) => {
           const Icon = stat.icon;

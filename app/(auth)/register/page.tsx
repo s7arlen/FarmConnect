@@ -27,6 +27,7 @@ import { useAuthStore } from "@/store/authStore";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
+import { BrandLogo } from "@/components/shared/BrandLogo";
 
 const ROLE_OPTIONS = [
   {
@@ -59,6 +60,7 @@ function RegisterForm() {
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [website, setWebsite] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -79,8 +81,11 @@ function RegisterForm() {
     }
   }, [searchParams]);
 
-  const defaultRole =
-    (searchParams.get("role") as RegisterInput["role"]) || "BUYER";
+  const rawRole = searchParams.get("role");
+  const defaultRole: RegisterInput["role"] =
+    rawRole === "FARMER" || rawRole === "BUYER" || rawRole === "BULK_BUYER"
+      ? rawRole
+      : "BUYER";
 
   const {
     register,
@@ -110,7 +115,7 @@ function RegisterForm() {
       const response = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+        body: JSON.stringify({ ...data, website }),
       });
 
       const result = await response.json();
@@ -162,9 +167,7 @@ function RegisterForm() {
         {/* Top Brand Logo */}
         <div className="relative z-10 flex items-center justify-between">
           <Link href="/" className="inline-flex items-center gap-2.5 group">
-            <div className="w-10 h-10 bg-[#53832F] rounded-xl flex items-center justify-center shadow-md group-hover:scale-105 transition-transform">
-              <Leaf className="w-5 h-5 text-white stroke-[2.2]" />
-            </div>
+            <BrandLogo size="lg" className="shadow-md group-hover:scale-105 transition-transform" />
             <span className="font-extrabold text-2xl tracking-tight text-white drop-shadow-sm">
               FarmConnect
             </span>
@@ -172,17 +175,17 @@ function RegisterForm() {
 
           <Link
             href="/get-started/roles"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/80 hover:text-white px-3 py-1.5 rounded-lg bg-white/10 backdrop-blur-xs transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/80 hover:text-white px-3 py-1.5 rounded-lg bg-white/10 backdrop-blur-sm transition-colors"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Role Selection</span>
           </Link>
         </div>
 
         {/* Hero Narrative */}
         <div className="relative z-10 max-w-lg mb-8">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#53832F]/30 text-[#D6F0C7] text-xs font-bold uppercase tracking-wider mb-4 border border-[#53832F]/40 backdrop-blur-xs">
-            <Leaf className="w-3.5 h-3.5 text-[#D6F0C7] stroke-[2.2]" />
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#53832F]/30 text-[#D6F0C7] text-xs font-bold uppercase tracking-wider mb-4 border border-[#53832F]/40 backdrop-blur-sm">
+            <Leaf className="w-3.5 h-3.5 text-[#D6F0C7] stroke-[2.2]" aria-hidden="true" />
             <span>Direct Marketplace</span>
           </div>
 
@@ -190,7 +193,7 @@ function RegisterForm() {
             Join the local food revolution.
           </h2>
 
-          <p className="text-base text-white/90 leading-relaxed drop-shadow-xs font-medium mb-8">
+          <p className="text-base text-white/90 leading-relaxed drop-shadow-sm font-medium mb-8">
             Create an account to discover vine-ripened produce, trade fairly without middlemen markups, and strengthen regional agriculture.
           </p>
 
@@ -236,9 +239,7 @@ function RegisterForm() {
           {/* Mobile Top Bar */}
           <div className="relative z-10 flex items-center justify-between">
             <Link href="/" className="flex items-center gap-2 group">
-              <div className="w-8 h-8 bg-[#53832F] rounded-xl flex items-center justify-center shadow-xs">
-                <Leaf className="w-4 h-4 text-white stroke-[2.2]" />
-              </div>
+              <BrandLogo size="sm" />
               <span className="font-extrabold text-base tracking-tight text-white drop-shadow-sm">
                 FarmConnect
               </span>
@@ -246,9 +247,9 @@ function RegisterForm() {
 
             <Link
               href="/get-started/roles"
-              className="inline-flex items-center gap-1 text-xs font-bold text-white px-2.5 py-1 rounded-full bg-black/25 backdrop-blur-xs border border-white/20 hover:bg-black/40 transition-colors"
+              className="inline-flex items-center gap-1 text-xs font-bold text-white px-2.5 py-1 rounded-full bg-black/25 backdrop-blur-sm border border-white/20 hover:bg-black/40 transition-colors"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Roles</span>
             </Link>
           </div>
@@ -258,7 +259,7 @@ function RegisterForm() {
             <h1 className="text-3xl font-black text-white leading-tight tracking-tight drop-shadow-md">
               Create an account
             </h1>
-            <p className="text-xs text-white/95 font-medium leading-relaxed max-w-[280px] mt-1 drop-shadow-xs">
+            <p className="text-xs text-white/95 font-medium leading-relaxed max-w-[280px] mt-1 drop-shadow-sm">
               Connect directly with verified farmers near you.
             </p>
           </div>
@@ -270,13 +271,14 @@ function RegisterForm() {
             viewBox="0 0 500 40"
             preserveAspectRatio="none"
             className="w-full h-7 text-[#F2F6EC] fill-current"
+            aria-hidden="true"
           >
             <path d="M0,20 C140,42 340,0 500,24 L500,40 L0,40 Z" />
           </svg>
         </div>
 
         {/* FORM CONTENT */}
-        <div className="flex-1 px-5 sm:px-8 lg:px-16 py-6 sm:py-8 max-w-xl mx-auto w-full flex flex-col justify-center">
+        <div className="my-auto px-5 sm:px-8 lg:px-16 py-6 sm:py-8 max-w-xl mx-auto w-full">
           
           {/* Desktop Heading */}
           <div className="hidden lg:block mb-8">
@@ -300,10 +302,10 @@ function RegisterForm() {
             
             {/* 1. ROLE SELECTION PILLS */}
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-brand-muted mb-2">
+              <span id="register-role-label" className="block text-xs font-bold uppercase tracking-wider text-brand-muted mb-2">
                 I want to join as:
-              </label>
-              <div className="grid grid-cols-3 gap-2">
+              </span>
+              <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-labelledby="register-role-label">
                 {ROLE_OPTIONS.map((option) => {
                   const Icon = option.icon;
                   const isSelected = selectedRole === option.value;
@@ -311,7 +313,9 @@ function RegisterForm() {
                     <button
                       key={option.value}
                       type="button"
-                      onClick={() => setValue("role", option.value)}
+                      role="radio"
+                      aria-checked={isSelected}
+                      onClick={() => setValue("role", option.value, { shouldValidate: true })}
                       className={cn(
                         "p-2.5 sm:p-3 rounded-2xl border text-center flex flex-col items-center justify-center transition-all cursor-pointer relative",
                         isSelected
@@ -319,7 +323,7 @@ function RegisterForm() {
                           : "bg-white text-[#202A20] border-[#DCE5D5] hover:border-[#53832F]/50 font-medium"
                       )}
                     >
-                      <Icon className={cn("w-5 h-5 mb-1", isSelected ? "text-white" : "text-[#53832F]")} />
+                      <Icon className={cn("w-5 h-5 mb-1", isSelected ? "text-white" : "text-[#53832F]")} aria-hidden="true" />
                       <span className="text-xs leading-tight block">{option.shortLabel}</span>
                     </button>
                   );
@@ -332,94 +336,110 @@ function RegisterForm() {
 
             {/* 2. FULL NAME */}
             <div>
-              <label className="block text-xs font-bold text-[#202A20] mb-1.5">
+              <label htmlFor="reg-name" className="block text-xs font-bold text-[#202A20] mb-1.5">
                 Full Name
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-brand-muted">
-                  <User className="w-4 h-4" />
+                  <User className="w-4 h-4" aria-hidden="true" />
                 </div>
                 <input
+                  id="reg-name"
                   type="text"
+                  autoComplete="name"
                   placeholder="Enter your full name"
+                  aria-invalid={!!errors.name}
+                  aria-describedby={errors.name ? "reg-name-error" : undefined}
                   {...register("name")}
                   className={cn(
-                    "w-full h-12 pl-10 pr-4 rounded-xl bg-white border text-sm text-[#202A20] placeholder:text-brand-muted/70 focus:outline-hidden focus:ring-2 focus:ring-[#53832F] transition-all",
+                    "w-full h-12 pl-10 pr-4 rounded-xl bg-white border text-sm text-[#202A20] placeholder:text-brand-muted/70 focus:outline-none focus:ring-2 focus:ring-[#53832F] transition-all",
                     errors.name ? "border-red-500" : "border-[#DCE5D5]"
                   )}
                 />
               </div>
               {errors.name && (
-                <p className="text-xs text-red-600 mt-1 font-medium">{errors.name.message}</p>
+                <p id="reg-name-error" className="text-xs text-red-600 mt-1 font-medium">{errors.name.message}</p>
               )}
             </div>
 
             {/* 3. EMAIL ADDRESS */}
             <div>
-              <label className="block text-xs font-bold text-[#202A20] mb-1.5">
+              <label htmlFor="reg-email" className="block text-xs font-bold text-[#202A20] mb-1.5">
                 Email Address
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-brand-muted">
-                  <Mail className="w-4 h-4" />
+                  <Mail className="w-4 h-4" aria-hidden="true" />
                 </div>
                 <input
+                  id="reg-email"
                   type="email"
+                  autoComplete="email"
                   placeholder="you@example.com"
+                  aria-invalid={!!errors.email}
+                  aria-describedby={errors.email ? "reg-email-error" : undefined}
                   {...register("email")}
                   className={cn(
-                    "w-full h-12 pl-10 pr-4 rounded-xl bg-white border text-sm text-[#202A20] placeholder:text-brand-muted/70 focus:outline-hidden focus:ring-2 focus:ring-[#53832F] transition-all",
+                    "w-full h-12 pl-10 pr-4 rounded-xl bg-white border text-sm text-[#202A20] placeholder:text-brand-muted/70 focus:outline-none focus:ring-2 focus:ring-[#53832F] transition-all",
                     errors.email ? "border-red-500" : "border-[#DCE5D5]"
                   )}
                 />
               </div>
               {errors.email && (
-                <p className="text-xs text-red-600 mt-1 font-medium">{errors.email.message}</p>
+                <p id="reg-email-error" className="text-xs text-red-600 mt-1 font-medium">{errors.email.message}</p>
               )}
             </div>
 
             {/* 4. PHONE NUMBER (OPTIONAL) */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold text-[#202A20]">
+                <label htmlFor="reg-phone" className="text-xs font-bold text-[#202A20]">
                   Phone Number
                 </label>
                 <span className="text-[10px] text-brand-muted">Optional</span>
               </div>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-brand-muted">
-                  <Phone className="w-4 h-4" />
+                  <Phone className="w-4 h-4" aria-hidden="true" />
                 </div>
                 <input
+                  id="reg-phone"
                   type="tel"
+                  autoComplete="tel"
                   placeholder="10-digit Indian mobile number"
+                  aria-invalid={!!errors.phone}
+                  aria-describedby={errors.phone ? "reg-phone-error" : undefined}
                   {...register("phone")}
                   className={cn(
-                    "w-full h-12 pl-10 pr-4 rounded-xl bg-white border text-sm text-[#202A20] placeholder:text-brand-muted/70 focus:outline-hidden focus:ring-2 focus:ring-[#53832F] transition-all",
+                    "w-full h-12 pl-10 pr-4 rounded-xl bg-white border text-sm text-[#202A20] placeholder:text-brand-muted/70 focus:outline-none focus:ring-2 focus:ring-[#53832F] transition-all",
                     errors.phone ? "border-red-500" : "border-[#DCE5D5]"
                   )}
                 />
               </div>
               {errors.phone && (
-                <p className="text-xs text-red-600 mt-1 font-medium">{errors.phone.message}</p>
+                <p id="reg-phone-error" className="text-xs text-red-600 mt-1 font-medium">{errors.phone.message}</p>
               )}
             </div>
 
             {/* 5. PASSWORD */}
             <div>
-              <label className="block text-xs font-bold text-[#202A20] mb-1.5">
+              <label htmlFor="reg-password" className="block text-xs font-bold text-[#202A20] mb-1.5">
                 Password
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-brand-muted">
-                  <Lock className="w-4 h-4" />
+                  <Lock className="w-4 h-4" aria-hidden="true" />
                 </div>
                 <input
+                  id="reg-password"
                   type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
                   placeholder="At least 8 chars, 1 uppercase, 1 number"
+                  aria-invalid={!!errors.password}
+                  aria-describedby={errors.password ? "reg-password-error" : undefined}
                   {...register("password")}
                   className={cn(
-                    "w-full h-12 pl-10 pr-11 rounded-xl bg-white border text-sm text-[#202A20] placeholder:text-brand-muted/70 focus:outline-hidden focus:ring-2 focus:ring-[#53832F] transition-all",
+                    "w-full h-12 pl-10 pr-11 rounded-xl bg-white border text-sm text-[#202A20] placeholder:text-brand-muted/70 focus:outline-none focus:ring-2 focus:ring-[#53832F] transition-all",
                     errors.password ? "border-red-500" : "border-[#DCE5D5]"
                   )}
                 />
@@ -428,30 +448,35 @@ function RegisterForm() {
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-brand-muted hover:text-[#202A20] transition-colors"
                   aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
                 >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  {showPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                 </button>
               </div>
               {errors.password && (
-                <p className="text-xs text-red-600 mt-1 font-medium">{errors.password.message}</p>
+                <p id="reg-password-error" className="text-xs text-red-600 mt-1 font-medium">{errors.password.message}</p>
               )}
             </div>
 
             {/* 6. CONFIRM PASSWORD */}
             <div>
-              <label className="block text-xs font-bold text-[#202A20] mb-1.5">
+              <label htmlFor="reg-confirm-password" className="block text-xs font-bold text-[#202A20] mb-1.5">
                 Confirm Password
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-brand-muted">
-                  <Lock className="w-4 h-4" />
+                  <Lock className="w-4 h-4" aria-hidden="true" />
                 </div>
                 <input
+                  id="reg-confirm-password"
                   type={showConfirmPassword ? "text" : "password"}
+                  autoComplete="new-password"
                   placeholder="Re-enter your password"
+                  aria-invalid={!!errors.confirmPassword}
+                  aria-describedby={errors.confirmPassword ? "reg-confirm-password-error" : undefined}
                   {...register("confirmPassword")}
                   className={cn(
-                    "w-full h-12 pl-10 pr-11 rounded-xl bg-white border text-sm text-[#202A20] placeholder:text-brand-muted/70 focus:outline-hidden focus:ring-2 focus:ring-[#53832F] transition-all",
+                    "w-full h-12 pl-10 pr-11 rounded-xl bg-white border text-sm text-[#202A20] placeholder:text-brand-muted/70 focus:outline-none focus:ring-2 focus:ring-[#53832F] transition-all",
                     errors.confirmPassword ? "border-red-500" : "border-[#DCE5D5]"
                   )}
                 />
@@ -460,17 +485,30 @@ function RegisterForm() {
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                   className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-brand-muted hover:text-[#202A20] transition-colors"
                   aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showConfirmPassword}
                 >
-                  {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  {showConfirmPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                 </button>
               </div>
               {errors.confirmPassword && (
-                <p className="text-xs text-red-600 mt-1 font-medium">{errors.confirmPassword.message}</p>
+                <p id="reg-confirm-password-error" className="text-xs text-red-600 mt-1 font-medium">{errors.confirmPassword.message}</p>
               )}
             </div>
 
+            {/* Honeypot anti-bot field */}
+            <input
+              type="text"
+              name="website"
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              className="sr-only"
+            />
+
             {/* SUBMIT BUTTON */}
-            <div className="pt-2">
+            <div className="pt-2 space-y-2.5">
               <button
                 type="submit"
                 disabled={loading}
@@ -488,6 +526,17 @@ function RegisterForm() {
                   </>
                 )}
               </button>
+              <p className="text-[11px] text-center text-brand-muted leading-relaxed">
+                By creating an account, you agree to our{" "}
+                <Link href="/terms" className="text-[#53832F] font-semibold hover:underline">
+                  Terms of Service
+                </Link>{" "}
+                and{" "}
+                <Link href="/privacy" className="text-[#53832F] font-semibold hover:underline">
+                  Privacy Policy
+                </Link>
+                .
+              </p>
             </div>
           </form>
 

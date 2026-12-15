@@ -11,17 +11,18 @@ import {
   ClipboardList,
   User,
   LogOut,
-  X,
-  Leaf,
   Users,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, findActiveNavHref, getInitials } from "@/lib/utils";
 import { useAuthStore } from "@/store/authStore";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { getInitials } from "@/lib/utils";
+import { useMounted } from "@/lib/useMounted";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { toast } from "sonner";
 import MobileBottomNav, { type MobileNavItem } from "@/components/app/MobileBottomNav";
 import MobileHeader from "@/components/app/MobileHeader";
+import PortalDrawer from "@/components/app/PortalDrawer";
+import LanguageSwitcher from "@/components/shared/LanguageSwitcher";
+import { BrandLogo } from "@/components/shared/BrandLogo";
 
 const SIDEBAR_LINKS = [
   { href: "/bulk-buyer/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -34,7 +35,7 @@ const SIDEBAR_LINKS = [
 
 const MOBILE_NAV: MobileNavItem[] = [
   { href: "/bulk-buyer/dashboard", label: "Home", icon: LayoutDashboard, exact: true },
-  { href: "/bulk-buyer/matches", label: "Find Farmers", icon: Users },
+  { href: "/bulk-buyer/matches", label: "Matches", icon: Users },
   { href: "/bulk-buyer/requirements", label: "Requirements", icon: FileText },
   { href: "/bulk-buyer/orders", label: "Orders", icon: ClipboardList },
   { href: "/bulk-buyer/profile", label: "Profile", icon: User },
@@ -43,47 +44,57 @@ const MOBILE_NAV: MobileNavItem[] = [
 export default function BulkBuyerLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const mounted = useMounted();
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
+  const activeUser = mounted ? user : null;
+
   async function handleLogout() {
-    await fetch("/api/auth/logout", { method: "POST" });
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      // Clear local session state even if network request fails
+    }
     logout();
     toast.success("Signed out");
-    router.push("/");
+    router.push("/get-started");
   }
 
-  // Derive header title
-  const activeLink = SIDEBAR_LINKS.find((l) =>
-    pathname === l.href || (l.href !== "/bulk-buyer/requirements/create" && pathname.startsWith(l.href + "/"))
+  const activeHref = findActiveNavHref(
+    pathname,
+    SIDEBAR_LINKS.map((l) => l.href)
   );
+  const activeLink = SIDEBAR_LINKS.find((l) => l.href === activeHref);
   const headerTitle = activeLink?.label || "Bulk Procurement";
 
   return (
-    <div className="flex h-screen h-[100dvh] bg-brand-cream overflow-hidden">
+    <div className="flex h-[100dvh] bg-brand-cream overflow-hidden">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex flex-col w-64 bg-white border-r border-brand-border flex-shrink-0 h-full">
-        <div className="p-5 border-b border-brand-border">
-          <Link href="/" className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-brand-green rounded-lg flex items-center justify-center shadow-sm">
-              <Leaf className="w-4 h-4 text-white" />
+      <aside className="hidden lg:flex flex-col w-72 bg-white border-r border-brand-border flex-shrink-0 h-full">
+        <div className="p-4 border-b border-brand-border flex items-center justify-between gap-2.5">
+          <Link href="/bulk-buyer/dashboard" className="flex items-center gap-2.5 min-w-0">
+            <BrandLogo size="sm" className="rounded-lg" />
+            <div className="min-w-0">
+              <span className="font-bold text-base text-brand-text block leading-none">FarmConnect</span>
+              <span className="text-[10px] text-brand-green font-semibold tracking-wide uppercase whitespace-nowrap block mt-0.5">
+                Bulk Buyer Portal
+              </span>
             </div>
-            <span className="font-bold text-base text-brand-text">FarmConnect</span>
           </Link>
-          <p className="text-xs text-brand-muted font-medium mt-1">Bulk Buyer Portal</p>
+          <LanguageSwitcher variant="pill" className="flex-shrink-0" />
         </div>
 
-        <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto">
+        <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto" aria-label="Bulk buyer navigation">
           {SIDEBAR_LINKS.map((link) => {
             const Icon = link.icon;
-            const active =
-              pathname === link.href ||
-              (link.href !== "/bulk-buyer/requirements/create" && pathname.startsWith(link.href + "/"));
+            const active = activeHref === link.href;
             return (
               <Link
                 key={link.href}
                 href={link.href}
+                aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors",
                   active
@@ -91,7 +102,7 @@ export default function BulkBuyerLayout({ children }: { children: React.ReactNod
                     : "text-brand-muted hover:bg-brand-light/60 hover:text-brand-text"
                 )}
               >
-                <Icon className="w-4 h-4 flex-shrink-0" />
+                <Icon className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
                 {link.label}
               </Link>
             );
@@ -99,77 +110,53 @@ export default function BulkBuyerLayout({ children }: { children: React.ReactNod
         </nav>
 
         <div className="p-3 border-t border-brand-border">
-          {user && (
-            <div className="flex items-center gap-3 px-3 py-2 mb-1">
-              <Avatar className="w-8 h-8">
-                <AvatarFallback className="bg-brand-light text-brand-green font-semibold">
-                  {getInitials(user.name)}
-                </AvatarFallback>
-              </Avatar>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-brand-text truncate">{user.name}</p>
-                <p className="text-xs text-brand-muted">Commercial Buyer</p>
+          {activeUser ? (
+            <>
+              <div className="flex items-center gap-3 px-3 py-2 mb-1">
+                <Avatar className="w-8 h-8">
+                  {activeUser.avatar && <AvatarImage src={activeUser.avatar} alt={activeUser.name} />}
+                  <AvatarFallback className="bg-brand-light text-brand-green font-semibold">
+                    {getInitials(activeUser.name)}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-brand-text truncate">{activeUser.name}</p>
+                  <p className="text-xs text-brand-muted">Commercial Buyer</p>
+                </div>
               </div>
-            </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-brand-muted hover:bg-red-50 hover:text-brand-error w-full transition-colors"
+              >
+                <LogOut className="w-4 h-4" aria-hidden="true" />
+                Logout
+              </button>
+            </>
+          ) : (
+            <Link
+              href="/login"
+              className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium bg-brand-green text-white hover:bg-brand-dark w-full transition-colors"
+            >
+              <User className="w-4 h-4" aria-hidden="true" />
+              Sign In
+            </Link>
           )}
-          <button
-            onClick={handleLogout}
-            className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-brand-muted hover:bg-red-50 hover:text-brand-error w-full transition-colors"
-          >
-            <LogOut className="w-4 h-4" />
-            Logout
-          </button>
         </div>
       </aside>
 
       {/* Mobile Drawer */}
-      {sidebarOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setSidebarOpen(false)} />
-          <aside className="absolute left-0 top-0 bottom-0 w-72 bg-white flex flex-col shadow-2xl animate-in slide-in-from-left duration-200">
-            <div className="flex items-center justify-between p-5 border-b border-brand-border">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 bg-brand-green rounded-lg flex items-center justify-center">
-                  <Leaf className="w-3.5 h-3.5 text-white" />
-                </div>
-                <span className="font-bold text-brand-text">Bulk Buyer Menu</span>
-              </div>
-              <button onClick={() => setSidebarOpen(false)} className="p-1 rounded-lg hover:bg-brand-light">
-                <X className="w-5 h-5 text-brand-muted" />
-              </button>
-            </div>
-            <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto">
-              {SIDEBAR_LINKS.map((link) => {
-                const Icon = link.icon;
-                const active = pathname === link.href;
-                return (
-                  <Link
-                    key={link.href}
-                    href={link.href}
-                    onClick={() => setSidebarOpen(false)}
-                    className={cn(
-                      "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium",
-                      active ? "bg-brand-light text-brand-green font-semibold" : "text-brand-muted hover:bg-brand-light/60"
-                    )}
-                  >
-                    <Icon className="w-4 h-4" />
-                    {link.label}
-                  </Link>
-                );
-              })}
-            </nav>
-            <div className="p-3 border-t border-brand-border">
-              <button
-                onClick={handleLogout}
-                className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-brand-muted hover:bg-red-50 hover:text-brand-error w-full"
-              >
-                <LogOut className="w-4 h-4" />
-                Logout
-              </button>
-            </div>
-          </aside>
-        </div>
-      )}
+      <PortalDrawer
+        open={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        title="Bulk Buyer Menu"
+        links={SIDEBAR_LINKS}
+        activeHref={activeHref}
+        user={activeUser}
+        roleLabel="Commercial Buyer"
+        onLogout={handleLogout}
+        showSignInWhenLoggedOut
+      />
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col h-full min-w-0 overflow-hidden relative">
@@ -177,17 +164,20 @@ export default function BulkBuyerLayout({ children }: { children: React.ReactNod
           title={headerTitle}
           onMenuClick={() => setSidebarOpen(true)}
           rightAction={
-            <Link
-              href="/bulk-buyer/requirements/create"
-              className="p-1.5 rounded-lg bg-brand-light text-brand-green font-semibold text-xs flex items-center gap-1 hover:bg-brand-light/80 transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Post</span>
-            </Link>
+            <div className="flex items-center gap-1.5">
+              <LanguageSwitcher variant="pill" />
+              <Link
+                href="/bulk-buyer/requirements/create"
+                className="p-1.5 px-2.5 rounded-lg bg-brand-light text-brand-green font-semibold text-xs flex items-center gap-1 hover:bg-brand-light/80 transition-colors"
+              >
+                <Plus className="w-4 h-4" aria-hidden="true" />
+                <span>Post</span>
+              </Link>
+            </div>
           }
         />
 
-        <main className="flex-1 overflow-y-auto bg-brand-cream pb-24 lg:pb-8">{children}</main>
+        <main className="flex-1 overflow-y-auto bg-brand-cream pb-safe lg:pb-8">{children}</main>
       </div>
 
       {/* App-Like Mobile Bottom Navigation Bar */}

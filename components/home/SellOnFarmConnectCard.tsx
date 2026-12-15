@@ -6,7 +6,7 @@ import { ArrowRight } from "lucide-react";
 
 export default function SellOnFarmConnectCard() {
   return (
-    <div className="rounded-xl bg-brand-dark text-white p-6 sm:p-7 shadow-xs">
+    <div className="rounded-xl bg-brand-dark text-white p-6 sm:p-7 shadow-sm">
       <div className="max-w-xl">
         <p className="text-xs font-semibold text-emerald-400 uppercase tracking-wider mb-2">
           Farmer Partnerships
@@ -21,13 +21,13 @@ export default function SellOnFarmConnectCard() {
           Set your own fair prices and receive 100% direct payouts with zero intermediary deductions.
         </p>
 
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           <Link
             href="/register?role=FARMER"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-brand-green text-white font-semibold text-sm hover:bg-brand-green/90 transition-colors shadow-xs"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-brand-green text-white font-semibold text-sm hover:bg-brand-green/90 transition-colors shadow-sm"
           >
             <span>Register as a Farmer</span>
-            <ArrowRight className="w-4 h-4" />
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </Link>
           <Link
             href="/how-it-works"

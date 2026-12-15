@@ -8,16 +8,16 @@ export const metadata: Metadata = {
 export default function TermsPage() {
   return (
     <div className="py-8 sm:py-12 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div className="bg-white rounded-3xl p-6 sm:p-10 border border-brand-border shadow-xs space-y-8">
+      <div className="bg-white rounded-3xl p-6 sm:p-10 border border-brand-border shadow-sm space-y-8">
         <div>
           <span className="text-xs font-bold text-brand-green uppercase tracking-wider">
-            Terms & Agreements
+            Terms &amp; Agreements
           </span>
           <h1 className="text-3xl sm:text-4xl font-extrabold text-brand-dark tracking-tight mt-1 mb-2">
             Terms of Service
           </h1>
           <p className="text-xs text-brand-muted">
-            Last Updated: November 2026 • FarmConnect Community Marketplace
+            Last Updated: December 2026 • FarmConnect Community Marketplace
           </p>
         </div>
 

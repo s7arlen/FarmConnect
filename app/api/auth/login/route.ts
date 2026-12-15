@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { loginSchema } from "@/lib/validations";
 import { createSessionToken, setSessionCookie } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { logSecurityEvent } from "@/lib/security-log";
 import type { UserRole } from "@/types/user";
 
-// Restricted demo accounts for development/preview ONLY (Admin removed)
-const PREVIEW_DEMO_ACCOUNTS: Array<{
+// Non-admin demo accounts for local development ONLY (never active in production)
+const DEV_DEMO_ACCOUNTS: Array<{
   id: string;
   name: string;
   email: string;
@@ -35,13 +36,6 @@ const PREVIEW_DEMO_ACCOUNTS: Array<{
     password: "Demo@1234",
     role: "BULK_BUYER",
   },
-  {
-    id: "demo-admin-1",
-    name: "Admin User",
-    email: "admin@demo.com",
-    password: "Demo@1234",
-    role: "ADMIN",
-  },
 ];
 
 export async function POST(request: NextRequest) {
@@ -58,38 +52,55 @@ export async function POST(request: NextRequest) {
     }
 
     const { email, password } = result.data;
-    const rateLimitKey = `login_${clientIp}_${email.toLowerCase().trim()}`;
-    const rateLimit = checkRateLimit(rateLimitKey, 5, 15 * 60 * 1000); // 5 attempts per 15 min
+    const normalizedInput = email.toLowerCase().trim();
 
-    if (!rateLimit.allowed) {
-      const waitMinutes = Math.ceil((rateLimit.resetTime - Date.now()) / (60 * 1000));
+    // Enforce both per-IP and per-account rate limits (shared PostgreSQL store)
+    const [ipLimit, accountLimit] = await Promise.all([
+      checkRateLimit(`login_ip_${clientIp}`, 15, 15 * 60 * 1000),
+      checkRateLimit(`login_acct_${normalizedInput}`, 5, 15 * 60 * 1000),
+    ]);
+
+    if (!ipLimit.allowed || !accountLimit.allowed) {
+      const resetTime = !accountLimit.allowed ? accountLimit.resetTime : ipLimit.resetTime;
+      const retryAfterSec = Math.max(1, Math.ceil((resetTime - Date.now()) / 1000));
+      const waitMinutes = Math.max(1, Math.ceil(retryAfterSec / 60));
+
+      await logSecurityEvent({
+        eventType: "RATE_LIMIT_EXCEEDED",
+        ip: clientIp,
+        details: "Login rate limit exceeded",
+      });
+
       return NextResponse.json(
         {
           error: `Too many login attempts. Please wait ${waitMinutes} minute(s) before trying again.`,
         },
         {
           status: 429,
-          headers: {
-            "Retry-After": String(Math.ceil((rateLimit.resetTime - Date.now()) / 1000)),
-          },
+          headers: { "Retry-After": String(retryAfterSec) },
         }
       );
     }
 
-    // Try database authentication first
     try {
       const { db } = await import("@/db");
-      const { users } = await import("@/db/schema");
+      const { users, farmers } = await import("@/db/schema");
       const { eq, or } = await import("drizzle-orm");
       const bcrypt = await import("bcryptjs");
 
       const [user] = await db
         .select()
         .from(users)
-        .where(or(eq(users.email, email.toLowerCase()), eq(users.phone, email)));
+        .where(or(eq(users.email, normalizedInput), eq(users.phone, email.trim())));
 
       if (user) {
         if (!user.passwordHash) {
+          await logSecurityEvent({
+            eventType: "LOGIN_FAILED",
+            actorId: user.id,
+            ip: clientIp,
+            details: "OAuth-only account password login attempt",
+          });
           return NextResponse.json(
             {
               error:
@@ -101,6 +112,12 @@ export async function POST(request: NextRequest) {
 
         const valid = await bcrypt.default.compare(password, user.passwordHash);
         if (!valid) {
+          await logSecurityEvent({
+            eventType: "LOGIN_FAILED",
+            actorId: user.id,
+            ip: clientIp,
+            details: "Invalid password",
+          });
           return NextResponse.json(
             { error: "Incorrect email or password." },
             { status: 401 }
@@ -108,18 +125,22 @@ export async function POST(request: NextRequest) {
         }
 
         if (user.status === "SUSPENDED") {
+          await logSecurityEvent({
+            eventType: "LOGIN_FAILED",
+            actorId: user.id,
+            ip: clientIp,
+            details: "Suspended account login attempt",
+          });
           return NextResponse.json(
             { error: "Your account has been suspended." },
             { status: 403 }
           );
         }
 
-        // Get farmerId if role is FARMER
         let farmerId: string | undefined;
         if (user.role === "FARMER") {
-          const { farmers } = await import("@/db/schema");
           const [farmer] = await db
-            .select()
+            .select({ id: farmers.id })
             .from(farmers)
             .where(eq(farmers.userId, user.id));
           farmerId = farmer?.id;
@@ -133,24 +154,33 @@ export async function POST(request: NextRequest) {
           farmerId,
         });
 
+        await logSecurityEvent({
+          eventType: "LOGIN_SUCCESS",
+          actorId: user.id,
+          ip: clientIp,
+        });
+
         const response = NextResponse.json({
           user: { id: user.id, name: user.name, email: user.email, role: user.role },
         });
 
         return setSessionCookie(response, token);
       }
-    } catch {
-      // DB not available or table missing — continue to preview check
+    } catch (dbErr) {
+      if (process.env.NODE_ENV === "production") {
+        console.error("Database unavailable during login");
+        return NextResponse.json(
+          { error: "Authentication service temporarily unavailable." },
+          { status: 503 }
+        );
+      }
+      // In local development only, continue to dev demo check
+      void dbErr;
     }
 
-    // Demo accounts are strictly disallowed in production unless explicitly permitted
-    const allowDemo =
-      process.env.NODE_ENV !== "production" ||
-      process.env.ALLOW_DEMO_ACCOUNTS === "true";
-
-    if (allowDemo) {
-      const normalizedInput = email.toLowerCase().trim();
-      const demoUser = PREVIEW_DEMO_ACCOUNTS.find(
+    // Demo accounts are strictly disallowed in production
+    if (process.env.NODE_ENV !== "production") {
+      const demoUser = DEV_DEMO_ACCOUNTS.find(
         (u) =>
           (u.email.toLowerCase() === normalizedInput ||
             (normalizedInput === "9876543210" && u.role === "BUYER") ||
@@ -180,12 +210,18 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    await logSecurityEvent({
+      eventType: "LOGIN_FAILED",
+      ip: clientIp,
+      details: "Unknown account or wrong password",
+    });
+
     return NextResponse.json(
       { error: "Incorrect email or password." },
       { status: 401 }
     );
-  } catch (error) {
-    console.error("Login error:", error);
+  } catch {
+    console.error("Login error");
     return NextResponse.json(
       { error: "Login failed. Please try again." },
       { status: 500 }

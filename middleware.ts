@@ -32,6 +32,8 @@ const PUBLIC_PATHS = [
   "/about",
   "/how-it-works",
   "/contact",
+  "/privacy",
+  "/terms",
   "/explore",
   "/farmers",
   "/buyer/explore",
@@ -40,10 +42,14 @@ const PUBLIC_PATHS = [
   "/login",
   "/register",
   "/forgot-password",
+  "/reset-password",
   "/verify",
+  "/api/contact",
   "/api/auth/login",
   "/api/auth/register",
   "/api/auth/logout",
+  "/api/auth/forgot-password",
+  "/api/auth/reset-password",
   "/api/auth/google",
   "/api/auth/google/callback",
   "/api/products",
@@ -52,6 +58,18 @@ const PUBLIC_PATHS = [
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
+  const proto =
+    request.headers.get("x-forwarded-proto") ||
+    request.nextUrl.protocol.replace(":", "") ||
+    "http";
+  const requestOrigin = host ? `${proto}://${host}` : request.nextUrl.origin;
+
+  const redirectTo = (targetPath: string, fromPath?: string) => {
+    const dest = new URL(targetPath, requestOrigin);
+    if (fromPath) dest.searchParams.set("from", fromPath);
+    return NextResponse.redirect(dest);
+  };
 
   // Skip Next.js internals and static files
   if (
@@ -69,12 +87,12 @@ export async function middleware(request: NextRequest) {
 
   // If logged-in user visits welcome, login, or register -> redirect to their role dashboard
   if (session && (pathname === "/get-started" || pathname === "/get-started/roles" || pathname === "/login" || pathname === "/register")) {
-    return NextResponse.redirect(new URL(DASHBOARD_ROUTES[session.role] || "/buyer/dashboard", request.url));
+    return redirectTo(DASHBOARD_ROUTES[session.role] || "/buyer/dashboard");
   }
 
   // If logged-in user visits root "/", redirect to their role dashboard
   if (session && pathname === "/") {
-    return NextResponse.redirect(new URL(DASHBOARD_ROUTES[session.role] || "/buyer/dashboard", request.url));
+    return redirectTo(DASHBOARD_ROUTES[session.role] || "/buyer/dashboard");
   }
 
   // If new visitor lands on "/" without session, check if they've visited before or opted to explore as guest
@@ -82,7 +100,7 @@ export async function middleware(request: NextRequest) {
     const hasVisited = request.cookies.get("farmconnect_visited")?.value;
     const isGuestParam = request.nextUrl.searchParams.has("guest");
     if (!hasVisited && !isGuestParam) {
-      return NextResponse.redirect(new URL("/get-started", request.url));
+      return redirectTo("/get-started");
     }
   }
 
@@ -106,9 +124,7 @@ export async function middleware(request: NextRequest) {
 
   // No session — redirect to login
   if (!session) {
-    const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("from", pathname);
-    return NextResponse.redirect(loginUrl);
+    return redirectTo("/login", pathname);
   }
 
   // Role-based route checking
@@ -116,9 +132,7 @@ export async function middleware(request: NextRequest) {
     if (pathname === prefix || pathname.startsWith(prefix + "/")) {
       if (!allowedRoles.includes(session.role)) {
         // Redirect to their appropriate dashboard
-        return NextResponse.redirect(
-          new URL(DASHBOARD_ROUTES[session.role] || "/", request.url)
-        );
+        return redirectTo(DASHBOARD_ROUTES[session.role] || "/");
       }
       break;
     }

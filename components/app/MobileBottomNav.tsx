@@ -19,7 +19,8 @@ interface MobileBottomNavProps {
 }
 
 export default function MobileBottomNav({ items }: MobileBottomNavProps) {
-  const pathname = usePathname();
+  const rawPathname = usePathname();
+  const pathname = rawPathname === "/explore" ? "/buyer/explore" : rawPathname;
 
   return (
     <nav
@@ -36,10 +37,11 @@ export default function MobileBottomNav({ items }: MobileBottomNavProps) {
 
           return (
             <Link
-              key={item.href}
+              key={`${item.href}-${item.label}`}
               href={item.href}
+              aria-current={isActive ? "page" : undefined}
               className={cn(
-                "relative flex-1 flex flex-col items-center justify-center py-1 px-1 transition-all duration-200 select-none group",
+                "relative flex-1 flex flex-col items-center justify-center py-1 px-1 transition-all duration-200 motion-reduce:transition-none select-none group",
                 isActive ? "text-brand-green" : "text-brand-muted hover:text-brand-text"
               )}
             >

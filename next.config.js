@@ -18,6 +18,10 @@ const nextConfig = {
         protocol: "https",
         hostname: "**.neon.tech",
       },
+      {
+        protocol: "https",
+        hostname: "lh3.googleusercontent.com",
+      },
     ],
   },
   async headers() {
@@ -50,10 +54,6 @@ const nextConfig = {
       {
         source: "/explore",
         destination: "/buyer/explore",
-      },
-      {
-        source: "/farmers",
-        destination: "/buyer/farmers",
       },
     ];
   },

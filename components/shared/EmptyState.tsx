@@ -1,5 +1,6 @@
 import React from "react";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 interface EmptyStateProps {
@@ -37,17 +38,16 @@ export default function EmptyState({
       {description && (
         <p className="text-brand-muted text-sm max-w-sm mb-6">{description}</p>
       )}
-      {action && (
-        action.href ? (
-          <a href={action.href}>
-            <Button variant="outline">{action.label}</Button>
-          </a>
+      {action &&
+        (action.href && !action.onClick ? (
+          <Link href={action.href} className={buttonVariants({ variant: "outline" })}>
+            {action.label}
+          </Link>
         ) : (
-          <Button variant="outline" onClick={action.onClick}>
+          <Button type="button" variant="outline" onClick={action.onClick}>
             {action.label}
           </Button>
-        )
-      )}
+        ))}
     </div>
   );
 }

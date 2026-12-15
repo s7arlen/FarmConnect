@@ -1,14 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
-import { useParams, notFound } from "next/navigation";
+import React, { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { motion } from "framer-motion";
-import { ArrowLeft, CheckCircle, Circle, MapPin, Calendar, Package, Star, Leaf } from "lucide-react";
+import { ArrowLeft, CheckCircle, Circle, MapPin, Calendar, Package, Star, Leaf, Phone, Flag } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -18,6 +18,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { PageLoader } from "@/components/shared/LoadingSpinner";
 import { DEMO_ORDERS } from "@/data/demo";
 import {
   formatCurrency,
@@ -26,7 +27,7 @@ import {
   getOrderStatusLabel,
   getOrderStatusColor,
 } from "@/lib/utils";
-import type { Order, OrderStatus } from "@/types/order";
+import type { Order, OrderItem, OrderStatus } from "@/types/order";
 import { toast } from "sonner";
 
 const ORDER_TIMELINE: { status: OrderStatus; label: string; description: string }[] = [
@@ -39,14 +40,17 @@ const ORDER_TIMELINE: { status: OrderStatus; label: string; description: string 
 
 const STATUS_ORDER: OrderStatus[] = ["REQUESTED", "ACCEPTED", "PREPARING", "READY", "COMPLETED"];
 
+interface DetailedOrder extends Order {
+  farmerAddress?: string;
+  farmerPhone?: string;
+}
+
 export default function OrderDetailPage() {
   const params = useParams();
   const orderId = typeof params?.id === "string" ? params.id : "";
 
-  const [order, setOrder] = useState<Order | null>(() => {
-    return (DEMO_ORDERS.find((o) => o.id === orderId) as Order) || null;
-  });
-  const [loading, setLoading] = useState(!order);
+  const [order, setOrder] = useState<DetailedOrder | null>(null);
+  const [loading, setLoading] = useState(true);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
@@ -54,6 +58,10 @@ export default function OrderDetailPage() {
   const [reviewSubmitted, setReviewSubmitted] = useState(false);
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportType, setReportType] = useState<"QUALITY_ISSUE" | "DELIVERY_DELAY" | "INCORRECT_QUANTITY" | "OTHER">("QUALITY_ISSUE");
+  const [reportDetails, setReportDetails] = useState("");
+  const [submittingReport, setSubmittingReport] = useState(false);
 
   async function handleCancelOrder() {
     if (!order) return;
@@ -74,11 +82,13 @@ export default function OrderDetailPage() {
             localStorage.setItem(`order_${order.id}`, JSON.stringify(parsed));
           }
           const recent = JSON.parse(localStorage.getItem("recent_orders") || "[]");
-          const updatedRecent = recent.map((o: any) =>
+          const updatedRecent = recent.map((o: { id?: string }) =>
             o.id === order.id ? { ...o, status: "CANCELLED" } : o
           );
           localStorage.setItem("recent_orders", JSON.stringify(updatedRecent));
-        } catch {}
+        } catch {
+          // Ignore cache sync errors
+        }
         toast.success("Order cancelled successfully");
         setConfirmCancelOpen(false);
       } else {
@@ -92,83 +102,64 @@ export default function OrderDetailPage() {
     }
   }
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (!orderId) return;
+    let active = true;
 
-    // 1. Static demo order
-    const staticDemo = DEMO_ORDERS.find((o) => o.id === orderId);
-    if (staticDemo) {
-      setOrder(staticDemo);
-      setLoading(false);
-      return;
-    }
+    async function loadOrder() {
+      setLoading(true);
+      try {
+        const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}`);
+        if (!active) return;
 
-    // 2. Check localStorage
-    try {
-      const cached = localStorage.getItem(`order_${orderId}`);
-      if (cached) {
-        setOrder(JSON.parse(cached));
-        setLoading(false);
-        return;
-      }
-    } catch {}
-
-    // 3. Fetch from API
-    fetch(`/api/orders/${orderId}`)
-      .then((res) => {
-        if (res.ok) return res.json();
-        throw new Error("Not found");
-      })
-      .then((data) => {
-        if (data?.order) {
-          setOrder(data.order);
-        } else {
-          fallbackOrder();
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.order) {
+            setOrder(data.order);
+            try {
+              localStorage.setItem(`order_${orderId}`, JSON.stringify(data.order));
+            } catch {
+              // Ignore
+            }
+            return;
+          }
         }
-      })
-      .catch(() => {
-        fallbackOrder();
-      })
-      .finally(() => {
-        setLoading(false);
-      });
+      } catch {
+        // Fall through to cached/demo lookup on offline error
+      }
 
-    function fallbackOrder() {
-      if (orderId.startsWith("demo-order-") || orderId.startsWith("order_")) {
-        setOrder({
-          id: orderId,
-          buyerId: "demo-buyer-1",
-          farmerId: "demo-farmer-1",
-          totalAmount: 350,
-          fulfillmentMethod: "PICKUP",
-          status: "REQUESTED",
-          paymentMethod: "COD",
-          paymentStatus: "PENDING",
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          buyerName: "Demo Buyer",
-          farmerName: "Joseph D'Souza",
-          farmName: "Joseph's Farm",
-          items: [
-            {
-              id: "item-demo-1",
-              orderId,
-              productId: "demo-product-1",
-              productName: "Fresh Organic Produce",
-              quantity: 2,
-              unitPrice: 175,
-              subtotal: 350,
-            },
-          ],
-        });
+      if (!active) return;
+
+      // Fallback to localStorage cache or static demo order
+      try {
+        const cached = localStorage.getItem(`order_${orderId}`);
+        if (cached) {
+          setOrder(JSON.parse(cached));
+          return;
+        }
+      } catch {
+        // Ignore
+      }
+
+      const staticDemo = DEMO_ORDERS.find((o) => o.id === orderId);
+      if (staticDemo) {
+        setOrder(staticDemo);
       }
     }
+
+    loadOrder().finally(() => {
+      if (active) setLoading(false);
+    });
+
+    return () => {
+      active = false;
+    };
   }, [orderId]);
 
   if (loading) {
     return (
-      <div className="p-8 max-w-3xl flex justify-center items-center min-h-[300px]">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-green" />
+      <div className="p-8 max-w-3xl mx-auto">
+        <PageLoader />
       </div>
     );
   }
@@ -176,12 +167,12 @@ export default function OrderDetailPage() {
   if (!order) {
     return (
       <div className="p-8 max-w-md mx-auto text-center space-y-4">
-        <h2 className="text-xl font-bold text-brand-text">Order Not Found</h2>
+        <h1 className="text-xl font-bold text-brand-text">Order Not Found</h1>
         <p className="text-sm text-brand-muted">
-          We couldn&apos;t find this order. It may have expired or was placed in another session.
+          We couldn&apos;t find this order. It may have expired or belongs to another account.
         </p>
-        <Link href="/buyer/orders">
-          <Button>View All Orders</Button>
+        <Link href="/buyer/orders" className={buttonVariants()}>
+          View All Orders
         </Link>
       </div>
     );
@@ -206,20 +197,53 @@ export default function OrderDetailPage() {
           comment,
         }),
       });
-
-      if (res.ok) {
-        toast.success("Thank you! Your review has been published.");
-        setReviewSubmitted(true);
-        setReviewOpen(false);
-      } else {
-        throw new Error();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.error || "Unable to submit review.");
+        return;
       }
-    } catch {
-      toast.success("Review submitted! (Demo mode)");
+
+      toast.success("Thank you! Your review has been published.");
       setReviewSubmitted(true);
       setReviewOpen(false);
+    } catch {
+      toast.error("Network error while submitting review.");
     } finally {
       setSubmittingReview(false);
+    }
+  }
+
+  async function handleSubmitReport(e: React.FormEvent) {
+    e.preventDefault();
+    if (!order) return;
+    if (reportDetails.trim().length < 10) {
+      toast.error("Please enter at least 10 characters describing the issue.");
+      return;
+    }
+    setSubmittingReport(true);
+    try {
+      const res = await fetch("/api/reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderId: order.id,
+          farmerId: order.farmerId,
+          type: reportType,
+          details: reportDetails.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.error || "Unable to submit report.");
+        return;
+      }
+      toast.success("Issue reported to FarmConnect Admin.");
+      setReportDetails("");
+      setReportOpen(false);
+    } catch {
+      toast.error("Network error while submitting report.");
+    } finally {
+      setSubmittingReport(false);
     }
   }
 
@@ -229,7 +253,7 @@ export default function OrderDetailPage() {
         href="/buyer/orders"
         className="inline-flex items-center gap-1.5 text-sm text-brand-muted hover:text-brand-green mb-6"
       >
-        <ArrowLeft className="w-4 h-4" />
+        <ArrowLeft className="w-4 h-4" aria-hidden="true" />
         My Orders
       </Link>
 
@@ -245,6 +269,7 @@ export default function OrderDetailPage() {
           </Badge>
           {order.status === "REQUESTED" && (
             <Button
+              type="button"
               variant="outline"
               size="sm"
               className="text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700 hover:border-red-300"
@@ -253,6 +278,16 @@ export default function OrderDetailPage() {
               Cancel Order
             </Button>
           )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            onClick={() => setReportOpen(true)}
+          >
+            <Flag className="w-3.5 h-3.5" aria-hidden="true" />
+            Report Issue
+          </Button>
         </div>
       </div>
 
@@ -268,21 +303,18 @@ export default function OrderDetailPage() {
 
                 return (
                   <div key={step.status} className="flex items-start gap-4">
-                    {/* Indicator */}
                     <div className="flex flex-col items-center">
                       <motion.div
                         initial={{ scale: 0.8 }}
                         animate={{ scale: 1 }}
                         className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
-                          isDone
-                            ? "bg-brand-green text-white"
-                            : "bg-brand-light text-brand-muted"
+                          isDone ? "bg-brand-green text-white" : "bg-brand-light text-brand-muted"
                         }`}
                       >
                         {isDone ? (
-                          <CheckCircle className="w-4 h-4" />
+                          <CheckCircle className="w-4 h-4" aria-hidden="true" />
                         ) : (
-                          <Circle className="w-4 h-4" />
+                          <Circle className="w-4 h-4" aria-hidden="true" />
                         )}
                       </motion.div>
                       {i < ORDER_TIMELINE.length - 1 && (
@@ -293,7 +325,6 @@ export default function OrderDetailPage() {
                         />
                       )}
                     </div>
-                    {/* Text */}
                     <div className="pb-6">
                       <p
                         className={`text-sm font-semibold ${
@@ -307,12 +338,15 @@ export default function OrderDetailPage() {
                           </span>
                         )}
                       </p>
-                      <p className="text-xs text-brand-muted mt-0.5">
-                        {step.description}
-                      </p>
-                      {isDone && (
-                        <p className="text-xs text-brand-muted/60 mt-0.5">
-                          {formatDateTime(order.updatedAt)}
+                      <p className="text-xs text-brand-muted mt-0.5">{step.description}</p>
+                      {i === 0 && (
+                        <p className="text-xs text-brand-muted/70 mt-0.5">
+                          Placed: {formatDateTime(order.createdAt)}
+                        </p>
+                      )}
+                      {isCurrent && i > 0 && (
+                        <p className="text-xs text-brand-muted/70 mt-0.5">
+                          Updated: {formatDateTime(order.updatedAt)}
                         </p>
                       )}
                     </div>
@@ -344,28 +378,38 @@ export default function OrderDetailPage() {
         <CardContent className="p-5 space-y-3">
           <h2 className="font-semibold text-brand-text mb-2">Order Info</h2>
           <div className="flex items-center gap-2 text-sm text-brand-muted">
-            <MapPin className="w-4 h-4 text-brand-green" />
+            <MapPin className="w-4 h-4 text-brand-green flex-shrink-0" aria-hidden="true" />
             <span>
               {order.fulfillmentMethod === "PICKUP" ? "Farm Pickup" : "Local Delivery"}
+              {order.farmerAddress ? ` · ${order.farmerAddress}` : ""}
             </span>
           </div>
+          {order.farmerPhone && (
+            <div className="flex items-center gap-2 text-sm text-brand-muted">
+              <Phone className="w-4 h-4 text-brand-green flex-shrink-0" aria-hidden="true" />
+              <span>{order.farmerPhone}</span>
+            </div>
+          )}
           {order.preferredDate && (
             <div className="flex items-center gap-2 text-sm text-brand-muted">
-              <Calendar className="w-4 h-4 text-brand-green" />
+              <Calendar className="w-4 h-4 text-brand-green flex-shrink-0" aria-hidden="true" />
               <span>Preferred: {formatDate(order.preferredDate)}</span>
             </div>
           )}
           {order.notes && (
-            <div className="flex items-start gap-2 text-sm text-brand-muted">
-              <Package className="w-4 h-4 text-brand-green mt-0.5" />
+            <div className="flex items-start gap-2 text-sm text-brand-muted whitespace-pre-line">
+              <Package className="w-4 h-4 text-brand-green mt-0.5 flex-shrink-0" aria-hidden="true" />
               <span>{order.notes}</span>
             </div>
           )}
           <Separator />
           <div className="flex items-center justify-between text-sm">
             <span className="text-brand-muted">Farm</span>
-            <Link href={`/buyer/farmers/${order.farmerId}`} className="font-semibold text-brand-green hover:underline">
-              {order.farmName}
+            <Link
+              href={`/buyer/farmers/${order.farmerId}`}
+              className="font-semibold text-brand-green hover:underline"
+            >
+              {order.farmName || "Local Farm"}
             </Link>
           </div>
           <div className="flex items-center justify-between text-sm">
@@ -381,7 +425,14 @@ export default function OrderDetailPage() {
           </div>
           <div className="flex items-center justify-between text-sm">
             <span className="text-brand-muted">Payment Status</span>
-            <Badge variant="outline" className={order.paymentStatus === "PAID" ? "text-emerald-600 border-emerald-300 bg-emerald-50" : "text-amber-600 border-amber-300 bg-amber-50"}>
+            <Badge
+              variant="outline"
+              className={
+                order.paymentStatus === "PAID"
+                  ? "text-emerald-600 border-emerald-300 bg-emerald-50"
+                  : "text-amber-600 border-amber-300 bg-amber-50"
+              }
+            >
               {order.paymentStatus === "PAID" ? "Paid" : "Payment Pending"}
             </Badge>
           </div>
@@ -403,31 +454,33 @@ export default function OrderDetailPage() {
         <CardContent className="p-5">
           <h2 className="font-semibold text-brand-text mb-4">Items</h2>
           <div className="space-y-4">
-            {order.items?.map((item: any) => (
+            {order.items?.map((item: OrderItem & { productUnit?: string }) => (
               <div key={item.id} className="flex items-center gap-3">
                 <div className="w-12 h-12 rounded-lg overflow-hidden bg-brand-light flex-shrink-0">
                   {item.productImage ? (
                     <Image
                       src={item.productImage}
-                      alt={item.productName || ""}
+                      alt={item.productName || "Produce item"}
                       width={48}
                       height={48}
                       className="w-full h-full object-cover"
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center bg-emerald-50 text-emerald-600">
-                      <Leaf className="w-5 h-5 stroke-[1.8]" />
+                      <Leaf className="w-5 h-5 stroke-[1.8]" aria-hidden="true" />
                     </div>
                   )}
                 </div>
-                <div className="flex-1">
-                  <p className="font-medium text-brand-text text-sm">{item.productName}</p>
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium text-brand-text text-sm truncate">
+                    {item.productName}
+                  </p>
                   <p className="text-xs text-brand-muted">
-                    {item.quantity} × {formatCurrency(item.unitPrice)}
+                    {item.quantity} {item.productUnit || ""} × {formatCurrency(Number(item.unitPrice))}
                   </p>
                 </div>
                 <p className="font-semibold text-brand-text">
-                  {formatCurrency(item.subtotal)}
+                  {formatCurrency(Number(item.subtotal))}
                 </p>
               </div>
             ))}
@@ -435,7 +488,7 @@ export default function OrderDetailPage() {
           <Separator className="my-4" />
           <div className="flex justify-between font-bold text-brand-text">
             <span>Total</span>
-            <span>{formatCurrency(order.totalAmount)}</span>
+            <span>{formatCurrency(Number(order.totalAmount))}</span>
           </div>
         </CardContent>
       </Card>
@@ -446,15 +499,19 @@ export default function OrderDetailPage() {
           <CardContent className="p-5 text-center">
             {reviewSubmitted ? (
               <div className="flex flex-col items-center">
-                <CheckCircle className="w-8 h-8 text-brand-green mb-1.5" />
+                <CheckCircle className="w-8 h-8 text-brand-green mb-1.5" aria-hidden="true" />
                 <p className="font-semibold text-brand-text">Review Submitted</p>
-                <p className="text-xs text-brand-muted">Thank you for supporting our local farmers!</p>
+                <p className="text-xs text-brand-muted">
+                  Thank you for supporting our local farmers!
+                </p>
               </div>
             ) : (
               <>
                 <p className="font-semibold text-brand-text mb-1">How was your order?</p>
-                <p className="text-sm text-brand-muted mb-3">Share your experience with {order.farmName}</p>
-                <Button size="sm" onClick={() => setReviewOpen(true)}>
+                <p className="text-sm text-brand-muted mb-3">
+                  Share your experience with {order.farmName}
+                </p>
+                <Button type="button" size="sm" onClick={() => setReviewOpen(true)}>
                   Write a Review
                 </Button>
               </>
@@ -475,20 +532,22 @@ export default function OrderDetailPage() {
 
           <form onSubmit={handleSubmitReview} className="space-y-4 pt-2">
             <div>
-              <label className="block text-sm font-medium text-brand-text mb-2">Rating</label>
-              <div className="flex gap-2">
+              <span className="block text-sm font-medium text-brand-text mb-2">Rating</span>
+              <div className="flex gap-2" role="radiogroup" aria-label="Star rating">
                 {[1, 2, 3, 4, 5].map((star) => (
                   <button
                     key={star}
                     type="button"
+                    role="radio"
+                    aria-checked={rating === star}
+                    aria-label={`${star} star${star > 1 ? "s" : ""}`}
                     onClick={() => setRating(star)}
-                    className="p-1 text-2xl transition-transform hover:scale-110 focus:outline-none"
+                    className="p-1 text-2xl transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green rounded"
                   >
                     <Star
+                      aria-hidden="true"
                       className={`w-7 h-7 ${
-                        star <= rating
-                          ? "fill-amber-400 text-amber-400"
-                          : "text-gray-300"
+                        star <= rating ? "fill-amber-400 text-amber-400" : "text-gray-300"
                       }`}
                     />
                   </button>
@@ -530,7 +589,6 @@ export default function OrderDetailPage() {
               Are you sure you want to cancel this order? Any reserved inventory will be returned to the farmer.
             </DialogDescription>
           </DialogHeader>
-
           <div className="flex justify-end gap-2 pt-4">
             <Button
               type="button"
@@ -551,6 +609,57 @@ export default function OrderDetailPage() {
               {cancelling ? "Cancelling..." : "Yes, Cancel Order"}
             </Button>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Report Issue Dialog */}
+      <Dialog open={reportOpen} onOpenChange={setReportOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Report an Order Issue</DialogTitle>
+            <DialogDescription>
+              Submit a dispute or quality concern for order #{order.id.slice(0, 10).toUpperCase()}.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSubmitReport} className="space-y-4 pt-2">
+            <div>
+              <label htmlFor="report-type" className="block text-sm font-medium text-brand-text mb-1.5">
+                Issue Type
+              </label>
+              <select
+                id="report-type"
+                value={reportType}
+                onChange={(e) => setReportType(e.target.value as typeof reportType)}
+                className="w-full h-10 rounded-lg border border-brand-border bg-white px-3 text-sm text-brand-text"
+              >
+                <option value="QUALITY_ISSUE">Quality Issue</option>
+                <option value="DELIVERY_DELAY">Delivery Delay</option>
+                <option value="INCORRECT_QUANTITY">Incorrect Quantity</option>
+                <option value="OTHER">Other</option>
+              </select>
+            </div>
+            <Textarea
+              label="Details"
+              placeholder="Describe what went wrong (minimum 10 characters)..."
+              rows={4}
+              value={reportDetails}
+              onChange={(e) => setReportDetails(e.target.value)}
+              required
+            />
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setReportOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" disabled={submittingReport}>
+                {submittingReport ? "Submitting..." : "Submit Report"}
+              </Button>
+            </div>
+          </form>
         </DialogContent>
       </Dialog>
     </div>

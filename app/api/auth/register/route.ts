@@ -2,10 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { registerSchema } from "@/lib/validations";
 import { createSessionToken, setSessionCookie } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { verifyBotProtection } from "@/lib/bot-protection";
+import { logSecurityEvent } from "@/lib/security-log";
+import { sendTransactionalEmail } from "@/lib/email";
+import { getBaseUrl } from "@/lib/oauth";
+import crypto from "crypto";
 import bcrypt from "bcryptjs";
 
-// In-memory demo users cache for preview environment
-const DEMO_USERS: Record<
+const DEV_DEMO_USERS: Record<
   string,
   { id: string; name: string; email: string; role: string; passwordHash: string }
 > = {};
@@ -13,119 +17,172 @@ const DEMO_USERS: Record<
 export async function POST(request: NextRequest) {
   try {
     const clientIp = getClientIp(request.headers);
-    const rateLimit = checkRateLimit(`register_${clientIp}`, 5, 15 * 60 * 1000);
+    const rateLimit = await checkRateLimit(`register_ip_${clientIp}`, 5, 15 * 60 * 1000);
 
     if (!rateLimit.allowed) {
-      const waitMinutes = Math.ceil((rateLimit.resetTime - Date.now()) / (60 * 1000));
+      const retryAfterSec = Math.max(1, Math.ceil((rateLimit.resetTime - Date.now()) / 1000));
+      const waitMinutes = Math.max(1, Math.ceil(retryAfterSec / 60));
       return NextResponse.json(
         {
           error: `Too many registration attempts. Please wait ${waitMinutes} minute(s).`,
         },
-        { status: 429 }
+        {
+          status: 429,
+          headers: { "Retry-After": String(retryAfterSec) },
+        }
       );
     }
 
     const body = await request.json();
-    const result = registerSchema.safeParse(body);
+    const botCheck = await verifyBotProtection({
+      turnstileToken: body?.turnstileToken,
+      honeypot: body?.website,
+      remoteIp: clientIp,
+    });
+    if (!botCheck.ok) {
+      return NextResponse.json(
+        { error: botCheck.error || "Verification failed." },
+        { status: 400 }
+      );
+    }
 
+    const result = registerSchema.safeParse(body);
     if (!result.success) {
       return NextResponse.json(
-        { error: "Invalid input", details: result.error.flatten() },
+        { error: "Invalid registration input", details: result.error.flatten() },
         { status: 400 }
       );
     }
 
     const { name, email, password, phone, role } = result.data;
     const normalizedEmail = email.toLowerCase().trim();
-
-    // Check if email already exists in preview cache
-    const existingUser = Object.values(DEMO_USERS).find(
-      (u) => u.email === normalizedEmail
-    );
-    if (existingUser) {
-      return NextResponse.json(
-        { error: "An account with this email already exists." },
-        { status: 409 }
-      );
-    }
-
     const passwordHash = await bcrypt.hash(password, 12);
-    const userId = `user_${Date.now()}`;
 
-    // Try to use the database if available
     try {
       const { db } = await import("@/db");
-      const { users } = await import("@/db/schema");
+      const { users, farmers, emailVerificationTokens } = await import("@/db/schema");
       const { eq } = await import("drizzle-orm");
 
-      // Check DB uniqueness
       const [existingDbUser] = await db
-        .select()
+        .select({ id: users.id })
         .from(users)
         .where(eq(users.email, normalizedEmail));
 
       if (existingDbUser) {
+        // Generic response prevents email enumeration while blocking duplicate signup
         return NextResponse.json(
-          { error: "An account with this email already exists." },
-          { status: 409 }
+          {
+            error:
+              "Unable to complete registration with these details. Please sign in or reset your password.",
+          },
+          { status: 400 }
         );
       }
 
-      await db.insert(users).values({
-        name,
-        email: normalizedEmail,
-        phone: phone || null,
-        passwordHash,
-        role: role as "BUYER" | "FARMER" | "BULK_BUYER",
-      });
-
-      const [createdUser] = await db
-        .select()
-        .from(users)
-        .where(eq(users.email, normalizedEmail));
-
-      let farmerId: string | undefined;
-      if (role === "FARMER") {
-        const { farmers } = await import("@/db/schema");
-        const [createdFarmer] = await db
-          .insert(farmers)
+      const [createdUser] = await db.transaction(async (tx) => {
+        const [insertedUser] = await tx
+          .insert(users)
           .values({
-            userId: createdUser.id,
-            farmName: `${name}'s Farm`,
-            address: "Location pending update",
-            verified: false,
-            verificationStatus: "PENDING",
+            name,
+            email: normalizedEmail,
+            phone: phone || null,
+            passwordHash,
+            role: role as "BUYER" | "FARMER" | "BULK_BUYER",
           })
           .returning();
-        farmerId = createdFarmer?.id;
-      }
+
+        let createdFarmerId: string | undefined;
+        if (role === "FARMER") {
+          const [createdFarmer] = await tx
+            .insert(farmers)
+            .values({
+              userId: insertedUser.id,
+              farmName: `${name}'s Farm`,
+              address: "Location pending update",
+              verified: false,
+              verificationStatus: "PENDING",
+            })
+            .returning();
+          createdFarmerId = createdFarmer?.id;
+        }
+
+        return [{ user: insertedUser, farmerId: createdFarmerId }];
+      });
 
       const token = await createSessionToken({
-        userId: createdUser.id,
-        email: createdUser.email,
-        role: createdUser.role as import("@/types/user").UserRole,
-        name: createdUser.name,
-        farmerId,
+        userId: createdUser.user.id,
+        email: createdUser.user.email,
+        role: createdUser.user.role as import("@/types/user").UserRole,
+        name: createdUser.user.name,
+        farmerId: createdUser.farmerId,
+      });
+
+      const rawVerifyToken = crypto.randomBytes(32).toString("hex");
+      const verifyTokenHash = crypto
+        .createHash("sha256")
+        .update(rawVerifyToken)
+        .digest("hex");
+
+      await db.insert(emailVerificationTokens).values({
+        userId: createdUser.user.id,
+        tokenHash: verifyTokenHash,
+        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      });
+
+      const baseUrl = getBaseUrl(request);
+      const verifyUrl = `${baseUrl}/verify?token=${rawVerifyToken}`;
+      await sendTransactionalEmail({
+        to: normalizedEmail,
+        subject: "Verify your FarmConnect email",
+        text: `Welcome to FarmConnect! Verify your email address: ${verifyUrl}`,
+        html: `<p>Welcome to FarmConnect, ${createdUser.user.name}!</p><p><a href="${verifyUrl}">Verify Email Address</a></p>`,
+      });
+
+      await logSecurityEvent({
+        eventType: "REGISTER_SUCCESS",
+        actorId: createdUser.user.id,
+        ip: clientIp,
       });
 
       const response = NextResponse.json({
         user: {
-          id: createdUser.id,
-          name: createdUser.name,
-          email: createdUser.email,
-          role: createdUser.role,
-          farmerId,
+          id: createdUser.user.id,
+          name: createdUser.user.name,
+          email: createdUser.user.email,
+          role: createdUser.user.role,
+          farmerId: createdUser.farmerId,
         },
       });
 
       return setSessionCookie(response, token);
     } catch {
-      // DB not available — fallback to preview mode
+      if (process.env.NODE_ENV === "production") {
+        console.error("Database unavailable during registration");
+        return NextResponse.json(
+          { error: "Registration service temporarily unavailable." },
+          { status: 503 }
+        );
+      }
     }
 
-    const demoFarmerId = role === "FARMER" ? `farmer_${userId}` : undefined;
+    // Local development fallback only
+    const existingUser = Object.values(DEV_DEMO_USERS).find(
+      (u) => u.email === normalizedEmail
+    );
+    if (existingUser) {
+      return NextResponse.json(
+        {
+          error:
+            "Unable to complete registration with these details. Please sign in or reset your password.",
+        },
+        { status: 400 }
+      );
+    }
 
-    DEMO_USERS[userId] = {
+    const userId = `demo-user-${Date.now()}`;
+    const demoFarmerId = role === "FARMER" ? `demo-farmer-${userId}` : undefined;
+
+    DEV_DEMO_USERS[userId] = {
       id: userId,
       name,
       email: normalizedEmail,
@@ -146,8 +203,8 @@ export async function POST(request: NextRequest) {
     });
 
     return setSessionCookie(response, token);
-  } catch (error) {
-    console.error("Registration error:", error);
+  } catch {
+    console.error("Registration error");
     return NextResponse.json(
       { error: "Registration failed. Please try again." },
       { status: 500 }

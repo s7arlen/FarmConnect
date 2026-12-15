@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionFromRequest } from "@/lib/auth";
-import { uploadBufferToCloudinary } from "@/lib/cloudinary.server";
+import { getVerifiedSession } from "@/lib/session-server";
+import {
+  detectSafeImageFormat,
+  uploadBufferToCloudinary,
+} from "@/lib/cloudinary.server";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
@@ -20,9 +23,20 @@ const ALLOWED_FOLDERS = [
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await getSessionFromRequest(request);
+    // CSRF origin check for multipart/form-data requests
+    const origin = request.headers.get("origin");
+    const host = request.headers.get("host");
+    if (origin && host) {
+      try {
+        if (new URL(origin).host !== host) {
+          return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
+        }
+      } catch {
+        return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
+      }
+    }
 
-    // Strictly enforce authentication for all file uploads across all environments
+    const session = await getVerifiedSession(request);
     if (!session) {
       return NextResponse.json(
         { error: "Unauthorized. Please sign in to upload images." },
@@ -31,7 +45,7 @@ export async function POST(request: NextRequest) {
     }
 
     const clientIp = getClientIp(request.headers);
-    const rateLimit = checkRateLimit(`upload_${clientIp}_${session.userId}`, 15, 60 * 1000);
+    const rateLimit = await checkRateLimit(`upload_${clientIp}_${session.userId}`, 15, 60 * 1000);
     if (!rateLimit.allowed) {
       return NextResponse.json(
         { error: "Upload rate limit exceeded. Please wait a moment." },
@@ -47,17 +61,14 @@ export async function POST(request: NextRequest) {
       : "farmconnect/products";
 
     if (!file) {
-      return NextResponse.json(
-        { error: "No image file provided" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "No image file provided" }, { status: 400 });
     }
 
     if (!ALLOWED_MIME_TYPES.includes(file.type)) {
       return NextResponse.json(
         {
           error:
-            "Invalid file format. Please upload a JPEG, PNG, WebP, or AVIF image.",
+            "Invalid file format. Please upload a JPEG, PNG, WebP, GIF, or AVIF image.",
         },
         { status: 400 }
       );
@@ -73,10 +84,21 @@ export async function POST(request: NextRequest) {
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
-    // Sanitize filename to prevent directory traversal
-    const safeFilename = file.name.replace(/[^a-zA-Z0-9.-]/g, "_");
+    // Inspect real file magic bytes on the server (blocks spoofed SVG/HTML/scripts)
+    const detectedFormat = detectSafeImageFormat(buffer);
+    if (!detectedFormat) {
+      return NextResponse.json(
+        {
+          error:
+            "Invalid or unsupported image file content. SVG and HTML uploads are not permitted.",
+        },
+        { status: 400 }
+      );
+    }
 
-    const result = await uploadBufferToCloudinary(buffer, folder, safeFilename);
+    // Namespace public_id by userId + random UUID so users cannot overwrite each other's files
+    const uniquePublicId = `${session.userId}_${crypto.randomUUID()}`;
+    const result = await uploadBufferToCloudinary(buffer, folder, uniquePublicId);
 
     return NextResponse.json({
       success: true,
@@ -86,10 +108,10 @@ export async function POST(request: NextRequest) {
       height: result.height,
       format: result.format,
     });
-  } catch (error: any) {
-    console.error("Upload handler error:", error);
+  } catch {
+    console.error("Upload handler error");
     return NextResponse.json(
-      { error: error?.message || "Failed to upload image" },
+      { error: "Failed to upload image. Please try again." },
       { status: 500 }
     );
   }

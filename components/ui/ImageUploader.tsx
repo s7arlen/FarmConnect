@@ -2,16 +2,17 @@
 
 import React, { useState, useRef } from "react";
 import Image from "next/image";
-import { Upload, X, Loader2, CheckCircle2, Image as ImageIcon } from "lucide-react";
+import { Upload, X, Loader2, CheckCircle2, ImageOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
+import { cn, validateImageFile } from "@/lib/utils";
 
 interface ImageUploaderProps {
   value?: string;
   onChange: (url: string) => void;
   folder?: string;
   label?: string;
+  placeholderText?: string;
   aspectRatio?: "square" | "video" | "banner";
   className?: string;
 }
@@ -21,11 +22,13 @@ export default function ImageUploader({
   onChange,
   folder = "farmconnect/products",
   label = "Upload Image",
+  placeholderText = "Tap to upload image",
   aspectRatio = "video",
   className,
 }: ImageUploaderProps) {
   const [uploading, setUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
+  const [previewError, setPreviewError] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const aspectClasses = {
@@ -35,18 +38,15 @@ export default function ImageUploader({
   }[aspectRatio];
 
   async function handleFile(file: File) {
-    if (!file.type.startsWith("image/")) {
-      toast.error("Please upload an image file (JPEG, PNG, WebP)");
-      return;
-    }
-
-    if (file.size > 10 * 1024 * 1024) {
-      toast.error("Image file must be under 10MB");
+    const validation = validateImageFile(file);
+    if (!validation.valid) {
+      toast.error(validation.error || "Invalid image file");
       return;
     }
 
     setUploading(true);
-    const toastId = toast.loading("Uploading to Cloudinary...");
+    setPreviewError(false);
+    const toastId = toast.loading("Uploading image...");
 
     try {
       const formData = new FormData();
@@ -66,9 +66,9 @@ export default function ImageUploader({
 
       onChange(data.url);
       toast.success("Image uploaded successfully!", { id: toastId });
-    } catch (err: any) {
-      console.error("Upload error:", err);
-      toast.error(err?.message || "Upload failed", { id: toastId });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Upload failed";
+      toast.error(message, { id: toastId });
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -100,22 +100,35 @@ export default function ImageUploader({
       )}
 
       {value ? (
-        <div className={cn("relative rounded-2xl overflow-hidden border border-brand-border bg-brand-light/30 shadow-xs group", aspectClasses)}>
-          <Image
-            src={value}
-            alt="Uploaded preview"
-            fill
-            className="object-cover transition-transform duration-300 group-hover:scale-102"
-            sizes="(max-width: 640px) 100vw, 50vw"
-          />
+        <div
+          className={cn(
+            "relative rounded-2xl overflow-hidden border border-brand-border bg-brand-light/30 shadow-sm group",
+            aspectClasses
+          )}
+        >
+          {!previewError ? (
+            <Image
+              src={value}
+              alt="Uploaded preview"
+              fill
+              className="object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+              sizes="(max-width: 640px) 100vw, 50vw"
+              onError={() => setPreviewError(true)}
+            />
+          ) : (
+            <div className="w-full h-full flex flex-col items-center justify-center text-brand-muted gap-1 p-4 text-center">
+              <ImageOff className="w-6 h-6" aria-hidden="true" />
+              <span className="text-xs">Preview unavailable</span>
+            </div>
+          )}
 
-          <div className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 p-2">
+          <div className="absolute inset-x-0 bottom-0 sm:inset-0 bg-gradient-to-t from-black/60 via-black/30 to-transparent sm:bg-black/35 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity flex items-center justify-center gap-2 p-2.5">
             <Button
               type="button"
               size="sm"
               variant="secondary"
               onClick={() => inputRef.current?.click()}
-              className="h-8 px-3 rounded-lg text-xs font-semibold bg-white/95 hover:bg-white text-brand-dark shadow-xs"
+              className="h-8 px-3 rounded-lg text-xs font-semibold bg-white/95 hover:bg-white text-brand-dark shadow-sm"
             >
               Change Photo
             </Button>
@@ -123,24 +136,30 @@ export default function ImageUploader({
               type="button"
               size="sm"
               variant="destructive"
-              onClick={() => onChange("")}
-              className="h-8 w-8 p-0 rounded-lg shadow-xs"
+              onClick={() => {
+                setPreviewError(false);
+                onChange("");
+              }}
+              className="h-8 w-8 p-0 rounded-lg shadow-sm"
               aria-label="Remove photo"
             >
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4" aria-hidden="true" />
             </Button>
           </div>
 
-          {/* Cloudinary CDN Indicator Badge */}
           {value.includes("cloudinary.com") && (
             <div className="absolute top-2 left-2 bg-black/60 backdrop-blur-md text-white text-[10px] font-medium px-2 py-0.5 rounded-full flex items-center gap-1">
-              <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+              <CheckCircle2 className="w-3 h-3 text-emerald-400" aria-hidden="true" />
               Cloudinary CDN
             </div>
           )}
         </div>
       ) : (
         <div
+          role="button"
+          tabIndex={uploading ? -1 : 0}
+          aria-label={label}
+          aria-disabled={uploading}
           onDragOver={(e) => {
             e.preventDefault();
             setDragActive(true);
@@ -148,8 +167,14 @@ export default function ImageUploader({
           onDragLeave={() => setDragActive(false)}
           onDrop={handleDrop}
           onClick={() => !uploading && inputRef.current?.click()}
+          onKeyDown={(e) => {
+            if (!uploading && (e.key === "Enter" || e.key === " ")) {
+              e.preventDefault();
+              inputRef.current?.click();
+            }
+          }}
           className={cn(
-            "relative border-2 border-dashed rounded-2xl p-6 sm:p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-all duration-200 select-none",
+            "relative border-2 border-dashed rounded-2xl p-6 sm:p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-all duration-200 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green focus-visible:ring-offset-2",
             dragActive
               ? "border-brand-green bg-brand-light/40 scale-[0.99]"
               : "border-brand-border/80 bg-brand-cream/30 hover:border-brand-green/60 hover:bg-brand-cream/60",
@@ -159,21 +184,19 @@ export default function ImageUploader({
         >
           {uploading ? (
             <div className="flex flex-col items-center justify-center space-y-2">
-              <Loader2 className="w-7 h-7 text-brand-green animate-spin" />
-              <p className="text-xs font-semibold text-brand-dark">Uploading to Cloudinary...</p>
-              <p className="text-[10px] text-brand-muted">Optimizing & generating responsive CDN URLs</p>
+              <Loader2 className="w-7 h-7 text-brand-green animate-spin" aria-hidden="true" />
+              <p className="text-xs font-semibold text-brand-dark">Uploading image...</p>
+              <p className="text-[10px] text-brand-muted">Optimizing &amp; generating CDN URL</p>
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center space-y-2">
-              <div className="w-11 h-11 rounded-2xl bg-white border border-brand-border/60 shadow-2xs flex items-center justify-center text-brand-green">
-                <Upload className="w-5 h-5 stroke-[2]" />
+              <div className="w-11 h-11 rounded-2xl bg-white border border-brand-border/60 shadow-sm flex items-center justify-center text-brand-green">
+                <Upload className="w-5 h-5 stroke-[2]" aria-hidden="true" />
               </div>
               <div>
-                <p className="text-xs font-bold text-brand-dark">
-                  Tap to upload crop image
-                </p>
+                <p className="text-xs font-bold text-brand-dark">{placeholderText}</p>
                 <p className="text-[11px] text-brand-muted mt-0.5">
-                  JPEG, PNG, WebP up to 10MB
+                  JPEG, PNG, WebP, GIF, or AVIF up to 10MB
                 </p>
               </div>
             </div>
@@ -184,7 +207,7 @@ export default function ImageUploader({
       <input
         ref={inputRef}
         type="file"
-        accept="image/jpeg,image/png,image/webp,image/avif"
+        accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
         className="hidden"
         onChange={handleChange}
         disabled={uploading}
