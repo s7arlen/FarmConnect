@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { usePathname } from "next/navigation";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import HomeMobileHeader from "@/components/home/HomeMobileHeader";
@@ -9,6 +10,7 @@ import { PageTransition } from "@/components/motion/MotionPrimitives";
 import { useAuthStore } from "@/store/authStore";
 import { useCartStore } from "@/store/cartStore";
 import { useMounted } from "@/lib/useMounted";
+import { cn } from "@/lib/utils";
 import { Home, Search, ShoppingCart, ClipboardList, User, LayoutDashboard } from "lucide-react";
 
 export default function MarketingLayout({
@@ -16,12 +18,14 @@ export default function MarketingLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const pathname = usePathname();
   const mounted = useMounted();
   const user = useAuthStore((s) => s.user);
   const cartCount = useCartStore((s) => s.getTotalItems());
 
   const activeUser = mounted ? user : null;
   const activeCartCount = mounted ? cartCount : 0;
+  const isHomePage = pathname === "/";
 
   const isBuyerOrGuest =
     !activeUser || activeUser.role === "BUYER" || activeUser.role === "BULK_BUYER";
@@ -39,7 +43,7 @@ export default function MarketingLayout({
     ? [
         { href: "/", label: "Home", icon: Home, exact: true },
         { href: "/buyer/explore", label: "Explore", icon: Search },
-        { href: "/buyer/cart", label: "Cart", icon: ShoppingCart, badge: activeCartCount },
+        { href: "/buyer/cart", label: "Cart", icon: ShoppingCart, badge: activeCartCount, showZeroBadge: true },
         {
           href: activeUser ? "/buyer/orders" : "/login?from=%2Fbuyer%2Forders",
           label: "Orders",
@@ -59,11 +63,13 @@ export default function MarketingLayout({
       ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-brand-cream">
-      {/* Mobile App Header (< 1024px) */}
-      <div className="lg:hidden">
-        <HomeMobileHeader />
-      </div>
+    <div className={cn("min-h-screen flex flex-col", isHomePage ? "bg-[#F8FAF8]" : "bg-brand-cream")}>
+      {/* Mobile App Header (< 1024px) — hidden on / where ShopFirstHeader renders */}
+      {!isHomePage && (
+        <div className="lg:hidden">
+          <HomeMobileHeader />
+        </div>
+      )}
 
       {/* Desktop Top Navbar (>= 1024px) */}
       <div className="hidden lg:block">
@@ -74,7 +80,7 @@ export default function MarketingLayout({
         <PageTransition>{children}</PageTransition>
       </main>
 
-      <div className="pb-safe lg:pb-0 bg-brand-dark">
+      <div className="pb-safe lg:pb-0 lg:bg-brand-dark">
         <Footer />
       </div>
 

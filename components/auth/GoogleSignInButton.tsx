@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Loader2 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import type { UserRole } from "@/types/user";
 
 interface GoogleSignInButtonProps {
@@ -43,7 +44,10 @@ export function GoogleSignInButton({
       onClick={handleClick}
       disabled={loading}
       aria-label={displayText}
-      className={`relative w-full flex items-center justify-center gap-3 px-4 py-2.5 rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 text-sm font-medium hover:bg-stone-50 dark:hover:bg-stone-800 hover:border-stone-300 dark:hover:border-stone-700 transition-all duration-150 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 active:scale-[0.99] disabled:opacity-70 disabled:cursor-not-allowed ${className}`}
+      className={cn(
+        "relative w-full flex items-center justify-center gap-3 px-4 py-2.5 rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 text-sm font-medium hover:bg-stone-50 dark:hover:bg-stone-800 hover:border-stone-300 dark:hover:border-stone-700 transition-all duration-150 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 active:scale-[0.99] disabled:opacity-70 disabled:cursor-not-allowed",
+        className
+      )}
     >
       {loading ? (
         <Loader2 className="w-4 h-4 animate-spin text-stone-500" />

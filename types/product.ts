@@ -8,6 +8,8 @@ export interface Product {
   category: string;
   description?: string;
   price: number;
+  mrp?: number;
+  packSize?: string;
   quantity: number;
   unit: ProductUnit;
   image?: string;
@@ -20,6 +22,8 @@ export interface Product {
   farmName?: string;
   farmerVerified?: boolean;
   distanceKm?: number;
+  farmerLat?: number;
+  farmerLng?: number;
 }
 
 export interface CartItem {

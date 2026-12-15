@@ -12,6 +12,7 @@ export interface MobileNavItem {
   label: string;
   icon: LucideIcon;
   badge?: number | string;
+  showZeroBadge?: boolean;
   exact?: boolean;
 }
 
@@ -43,7 +44,7 @@ export default function MobileBottomNav({ items }: MobileBottomNavProps) {
               aria-current={isActive ? "page" : undefined}
               className={cn(
                 "relative flex-1 flex flex-col items-center justify-center py-1 px-1 transition-all duration-200 motion-reduce:transition-none select-none group",
-                isActive ? "text-brand-green" : "text-brand-muted hover:text-brand-text"
+                isActive ? "text-[#1B5E20]" : "text-gray-500 hover:text-gray-900"
               )}
             >
               {/* Active Pill Indicator */}
@@ -51,14 +52,14 @@ export default function MobileBottomNav({ items }: MobileBottomNavProps) {
                 whileTap={{ scale: 0.92 }}
                 className={cn(
                   "relative z-0 flex items-center justify-center w-12 h-7 rounded-full transition-colors duration-200",
-                  !isActive && "group-hover:bg-brand-cream"
+                  !isActive && "group-hover:bg-[#E8F3EA]/60"
                 )}
               >
                 {isActive && (
                   <motion.span
                     layoutId="mobile-nav-active-pill"
                     transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-full bg-brand-light -z-10"
+                    className="absolute inset-0 rounded-full bg-[#E8F3EA] -z-10"
                   />
                 )}
                 <Icon
@@ -68,13 +69,13 @@ export default function MobileBottomNav({ items }: MobileBottomNavProps) {
                   )}
                 />
                 {/* Badge (e.g. cart items count) */}
-                {item.badge !== undefined && item.badge !== 0 && (
+                {item.badge !== undefined && (item.showZeroBadge || item.badge !== 0) && (
                   <motion.span
                     key={String(item.badge)}
                     initial={{ scale: 0.7 }}
                     animate={{ scale: 1 }}
                     transition={{ type: "spring", stiffness: 500, damping: 22 }}
-                    className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-brand-green text-white text-[10px] font-bold rounded-full flex items-center justify-center ring-2 ring-white"
+                    className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-[#388E3C] text-white text-[10px] font-bold rounded-full flex items-center justify-center ring-2 ring-white"
                   >
                     {item.badge}
                   </motion.span>
@@ -85,7 +86,7 @@ export default function MobileBottomNav({ items }: MobileBottomNavProps) {
               <span
                 className={cn(
                   "text-[10px] mt-0.5 tracking-tight transition-colors truncate max-w-full",
-                  isActive ? "font-bold text-brand-dark" : "font-medium text-brand-muted"
+                  isActive ? "font-bold text-[#1B5E20]" : "font-medium text-gray-500"
                 )}
               >
                 {item.label}
