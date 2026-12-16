@@ -5,16 +5,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Download, Share, Smartphone, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMounted } from "@/lib/useMounted";
+import { usePwaStore } from "@/store/pwaStore";
 import { FARM_EASE } from "@/components/motion/MotionPrimitives";
-
-interface BeforeInstallPromptEvent extends Event {
-  readonly platforms: string[];
-  readonly userChoice: Promise<{
-    outcome: "accepted" | "dismissed";
-    platform: string;
-  }>;
-  prompt(): Promise<void>;
-}
 
 interface InstallButtonProps {
   variant?: "light" | "dark" | "compact";
@@ -22,26 +14,6 @@ interface InstallButtonProps {
   label?: string;
   className?: string;
   onAction?: () => void;
-}
-
-function isStandaloneMode(): boolean {
-  if (typeof window === "undefined") return false;
-  const nav = window.navigator as Navigator & { standalone?: boolean };
-  return (
-    window.matchMedia("(display-mode: standalone)").matches ||
-    nav.standalone === true
-  );
-}
-
-function isIosSafariBrowser(): boolean {
-  if (typeof window === "undefined") return false;
-  const ua = window.navigator.userAgent;
-  const isIos =
-    /iphone|ipad|ipod/i.test(ua) ||
-    (window.navigator.platform === "MacIntel" &&
-      window.navigator.maxTouchPoints > 1);
-  const isOtherIosBrowser = /crios|fxios|edgios|opios/i.test(ua);
-  return isIos && !isOtherIosBrowser;
 }
 
 export default function InstallButton({
@@ -55,59 +27,25 @@ export default function InstallButton({
   const popoverId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const [deferredPrompt, setDeferredPrompt] =
-    useState<BeforeInstallPromptEvent | null>(null);
-  const [isIosSafari, setIsIosSafari] = useState(false);
-  const [isInstalled, setIsInstalled] = useState(false);
+  const deferredPrompt = usePwaStore((s) => s.deferredPrompt);
+  const setDeferredPrompt = usePwaStore((s) => s.setDeferredPrompt);
+  const isIosSafari = usePwaStore((s) => s.isIosSafari);
+  const isInstalled = usePwaStore((s) => s.isInstalled);
+  const initListeners = usePwaStore((s) => s.initListeners);
   const [showHelpPopover, setShowHelpPopover] = useState(false);
   const [popoverLeftOffset, setPopoverLeftOffset] = useState<number | null>(
     null
   );
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    initListeners();
+  }, [initListeners]);
 
-    if (isStandaloneMode()) {
-      setIsInstalled(true);
-      return;
+  useEffect(() => {
+    if (deferredPrompt || isInstalled) {
+      setShowHelpPopover(false);
     }
-
-    setIsIosSafari(isIosSafariBrowser());
-
-    const mediaQuery = window.matchMedia("(display-mode: standalone)");
-    const handleDisplayModeChange = (event: MediaQueryListEvent) => {
-      if (event.matches) {
-        setIsInstalled(true);
-        setDeferredPrompt(null);
-        setShowHelpPopover(false);
-      }
-    };
-
-    const handleBeforeInstallPrompt = (event: Event) => {
-      event.preventDefault();
-      setDeferredPrompt(event as BeforeInstallPromptEvent);
-      setShowHelpPopover(false);
-    };
-
-    const handleAppInstalled = () => {
-      setIsInstalled(true);
-      setDeferredPrompt(null);
-      setShowHelpPopover(false);
-    };
-
-    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-    window.addEventListener("appinstalled", handleAppInstalled);
-    mediaQuery.addEventListener?.("change", handleDisplayModeChange);
-
-    return () => {
-      window.removeEventListener(
-        "beforeinstallprompt",
-        handleBeforeInstallPrompt
-      );
-      window.removeEventListener("appinstalled", handleAppInstalled);
-      mediaQuery.removeEventListener?.("change", handleDisplayModeChange);
-    };
-  }, []);
+  }, [deferredPrompt, isInstalled]);
 
   useEffect(() => {
     if (!showHelpPopover) return;

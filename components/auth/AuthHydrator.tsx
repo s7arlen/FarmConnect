@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useAuthStore } from "@/store/authStore";
 import { useLanguageStore } from "@/store/languageStore";
+import { usePwaStore } from "@/store/pwaStore";
 
 /**
  * Automatically syncs the client-side Zustand auth store with the active server session
@@ -11,6 +12,10 @@ import { useLanguageStore } from "@/store/languageStore";
 export function AuthHydrator() {
   const setUser = useAuthStore((s) => s.setUser);
   const language = useLanguageStore((s) => s.language);
+
+  useEffect(() => {
+    return usePwaStore.getState().initListeners();
+  }, []);
 
   useEffect(() => {
     if (typeof document !== "undefined") {

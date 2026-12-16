@@ -65,6 +65,7 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
     pathname === "/buyer/dashboard" ||
     pathname === "/buyer/explore" ||
     pathname === "/buyer/profile";
+  const isDesktopDashboard = pathname === "/buyer/dashboard";
   const isShopFirstFlow =
     isCartPage || isCheckoutPage || isOrderTrackingPage || isRedesignedBuyerScreen;
   const hideMobileBottomNav = isCheckoutPage || isOrderTrackingPage;
@@ -131,8 +132,13 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
 
   return (
     <div className="flex h-[100dvh] bg-brand-cream overflow-hidden">
-      {/* Desktop Sidebar (>= 1024px) */}
-      <aside className="w-72 bg-white border-r border-brand-border flex-col flex-shrink-0 hidden lg:flex">
+      {/* Desktop Sidebar (>= 1024px) — /buyer/dashboard renders its dedicated desktop workspace header + sidebar */}
+      <aside
+        className={cn(
+          "w-72 bg-white border-r border-brand-border flex-col flex-shrink-0 hidden",
+          !isDesktopDashboard && "lg:flex"
+        )}
+      >
         <div className="p-4 border-b border-brand-border flex items-center justify-between gap-2.5">
           <Link href={brandHref} className="flex items-center gap-2.5 flex-shrink-0 min-w-0">
             <BrandLogo size="sm" className="rounded-lg" />

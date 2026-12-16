@@ -31,6 +31,7 @@ import FarmerCard from "@/components/farmers/FarmerCard";
 import InstallButton from "@/components/pwa/InstallButton";
 import LanguageSwitcher from "@/components/shared/LanguageSwitcher";
 import { EmeraldTopographicBackdrop } from "@/components/shared/EmeraldTopographicBackdrop";
+import BuyerDesktopDashboard from "@/components/buyer/BuyerDesktopDashboard";
 import { useAuthStore } from "@/store/authStore";
 import { useLocationStore } from "@/store/locationStore";
 import { useCartStore } from "@/store/cartStore";
@@ -103,8 +104,8 @@ export default function BuyerDashboardPage() {
     async function loadDashboard() {
       try {
         const [prodRes, farmRes, ordRes] = await Promise.all([
-          fetch("/api/products?limit=8"),
-          fetch("/api/farmers?limit=6"),
+          fetch("/api/products?limit=24"),
+          fetch("/api/farmers?limit=8"),
           fetch("/api/orders?limit=10"),
         ]);
         if (!active) return;
@@ -112,7 +113,19 @@ export default function BuyerDashboardPage() {
         if (prodRes.ok) {
           const data = await prodRes.json();
           if (Array.isArray(data.products) && data.products.length > 0) {
-            setProducts(data.products);
+            const apiProducts: Product[] = data.products.map(
+              (p: Product & { price: string | number }) => ({
+                ...p,
+                price: Number(p.price),
+              })
+            );
+            const apiCategories = new Set(
+              apiProducts.map((p) => p.category.toLowerCase())
+            );
+            const missingDemo = DEMO_PRODUCTS.filter(
+              (demo) => !apiCategories.has(demo.category.toLowerCase())
+            );
+            setProducts([...apiProducts, ...missingDemo]);
           }
         }
         if (farmRes.ok) {
@@ -198,14 +211,35 @@ export default function BuyerDashboardPage() {
   const featuredWishlisted = featuredProduct ? isWishlisted(featuredProduct.id) : false;
 
   return (
-    <div className="min-h-full bg-[#F8FAF8] pb-24 lg:pb-12">
-      <div className="w-full max-w-[440px] mx-auto lg:max-w-6xl">
+    <>
+      <BuyerDesktopDashboard
+        activeUser={activeUser}
+        displayName={displayName}
+        locationLabel={locationLabel}
+        cartCount={cartCount}
+        products={products}
+        farmers={farmers}
+        activeOrders={activeOrders}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        onSearchSubmit={handleSearchSubmit}
+        getQty={getQty}
+        isWishlisted={isWishlisted}
+        onAddItem={(product) => addItem(product, 1)}
+        onDecrementItem={handleStepperDecrement}
+        onToggleWishlist={toggleWishlist}
+      />
+
+      <div className="lg:hidden min-h-full bg-[#F8FAF8] pb-24">
+      <div className="w-full max-w-[440px] mx-auto">
         {/* Topographic Deep-Emerald Header */}
-        <header className="relative w-full bg-[#1B5E20] text-white overflow-hidden px-4 lg:px-8 pt-[max(env(safe-area-inset-top),0.85rem)] pb-11 lg:rounded-b-3xl shadow-sm">
-          <EmeraldTopographicBackdrop idPrefix="buyer-dash" />
+        <header className="relative w-full bg-[#1B5E20] text-white px-4 lg:px-8 pt-[max(env(safe-area-inset-top),0.85rem)] pb-11 lg:rounded-b-3xl shadow-sm">
+          <div className="pointer-events-none select-none absolute inset-0 overflow-hidden lg:rounded-b-3xl">
+            <EmeraldTopographicBackdrop idPrefix="buyer-dash" />
+          </div>
 
           {/* Row 1: Menu + White Logo Badge | Install + Language + Cart */}
-          <div className="relative z-10 flex items-center justify-between gap-2">
+          <div className="relative z-30 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
@@ -646,5 +680,6 @@ export default function BuyerDashboardPage() {
         </section>
       </div>
     </div>
+    </>
   );
 }

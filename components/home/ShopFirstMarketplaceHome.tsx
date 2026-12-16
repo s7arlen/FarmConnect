@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import ShopFirstHeader from "@/components/home/ShopFirstHeader";
 import ShopFirstProductCard from "@/components/home/ShopFirstProductCard";
+import InstallButton from "@/components/pwa/InstallButton";
 import { BrandLogo } from "@/components/shared/BrandLogo";
 import { EmeraldTopographicBackdrop } from "@/components/shared/EmeraldTopographicBackdrop";
 import { DEMO_PRODUCTS } from "@/data/demo";
@@ -97,37 +98,23 @@ export default function ShopFirstMarketplaceHome() {
     : 0;
 
   const [locationOpen, setLocationOpen] = useState(false);
-  const [desktopLocationOpen, setDesktopLocationOpen] = useState(false);
-  const desktopLocRef = useRef<HTMLDivElement>(null);
 
   const [products, setProducts] = useState<Product[]>(DEMO_PRODUCTS);
   const [activeCategory, setActiveCategory] = useState<CategoryTabId>("vegetables");
   const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
-    if (!locationOpen && !desktopLocationOpen) return;
+    if (!locationOpen) return;
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
         setLocationOpen(false);
-        setDesktopLocationOpen(false);
-      }
-    }
-    function onMouseDown(e: MouseEvent) {
-      if (
-        desktopLocationOpen &&
-        desktopLocRef.current &&
-        !desktopLocRef.current.contains(e.target as Node)
-      ) {
-        setDesktopLocationOpen(false);
       }
     }
     document.addEventListener("keydown", onKeyDown);
-    document.addEventListener("mousedown", onMouseDown);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      document.removeEventListener("mousedown", onMouseDown);
     };
-  }, [locationOpen, desktopLocationOpen]);
+  }, [locationOpen]);
 
   useEffect(() => {
     let active = true;
@@ -264,70 +251,6 @@ export default function ShopFirstMarketplaceHome() {
               </div>
             </Link>
 
-            {/* Location Pill Selector */}
-            <div className="relative flex-shrink-0" ref={desktopLocRef}>
-              <button
-                type="button"
-                onClick={() => setDesktopLocationOpen((prev) => !prev)}
-                aria-expanded={desktopLocationOpen}
-                aria-haspopup="listbox"
-                className="inline-flex items-center gap-1.5 bg-[#E8F3EA] hover:bg-[#DCEEE0] text-[#1B5E20] text-xs font-semibold px-3 py-1.5 rounded-full transition-colors whitespace-nowrap cursor-pointer"
-              >
-                <MapPin className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true" />
-                <span>
-                  Near: {activeLocation.shortName} • {activeLocation.distance}
-                </span>
-              </button>
-
-              {desktopLocationOpen && (
-                <div
-                  role="listbox"
-                  aria-label="Select farm cluster"
-                  className="absolute left-0 top-full mt-2 w-64 bg-white rounded-2xl border border-[#E5ECE7] shadow-xl p-2 z-50"
-                >
-                  <div className="px-2.5 py-1.5 mb-1 border-b border-gray-100 flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#1B5E20]">
-                      Nearby Farm Clusters
-                    </span>
-                    <span className="text-[10px] text-[#526358]">Karnataka</span>
-                  </div>
-                  <div className="space-y-0.5">
-                    {FARM_CLUSTER_LOCATIONS.map((loc) => {
-                      const isCurrent = loc.name === activeLocation.name;
-                      return (
-                        <button
-                          key={loc.name}
-                          type="button"
-                          role="option"
-                          aria-selected={isCurrent}
-                          onClick={() => {
-                            setLocation(loc);
-                            setDesktopLocationOpen(false);
-                          }}
-                          className={cn(
-                            "w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs text-left transition-colors cursor-pointer",
-                            isCurrent
-                              ? "bg-[#E8F3EA] text-[#1B5E20] font-semibold"
-                              : "text-[#122B1D] hover:bg-[#F3F9F4]"
-                          )}
-                        >
-                          <span className="truncate">{loc.name}</span>
-                          <span className="flex items-center gap-1.5 flex-shrink-0 ml-2">
-                            <span className="text-[11px] text-[#526358]">
-                              {loc.distance}
-                            </span>
-                            {isCurrent && (
-                              <Check className="w-3.5 h-3.5 text-[#1B5E20]" aria-hidden="true" />
-                            )}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-
             {/* Pill Search Input */}
             <form
               onSubmit={handleDesktopSearchSubmit}
@@ -384,7 +307,12 @@ export default function ShopFirstMarketplaceHome() {
           </nav>
 
           {/* Right Auth & Cart Actions */}
-          <div className="flex items-center gap-3 flex-shrink-0">
+          <div className="flex items-center gap-2.5 xl:gap-3 flex-shrink-0">
+            <InstallButton
+              variant="light"
+              label="Install"
+              className="rounded-full h-9 px-3.5 bg-[#E8F3EA] hover:bg-[#DCEEE0] text-[#1B5E20] border border-[#1B5E20]/15 shadow-none"
+            />
             {activeUser ? (
               <>
                 <Link
