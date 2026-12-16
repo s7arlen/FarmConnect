@@ -13,7 +13,7 @@ const submitOfferSchema = z.object({
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await getVerifiedSession(request);
@@ -41,7 +41,7 @@ export async function POST(
     }
 
     const { offeredPrice, offeredQuantity, notes } = parsed.data;
-    const { id: requestId } = params;
+    const { id: requestId } = await params;
 
     try {
       const { db } = await import("@/db");

@@ -5,9 +5,9 @@ import { getVerifiedSession } from "@/lib/session-server";
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
-  const { id } = params;
+  const { id } = await params;
 
   try {
     const { db } = await import("@/db");
@@ -85,7 +85,7 @@ export async function GET(
 
 export async function PUT(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await getVerifiedSession(request);
@@ -95,7 +95,7 @@ export async function PUT(
       return NextResponse.json({ error }, { status: 403 });
     }
 
-    const { id } = params;
+    const { id } = await params;
     const body = await request.json();
     const result = productUpdateSchema.safeParse(body);
 
@@ -172,7 +172,7 @@ export async function PUT(
 
 export async function PATCH(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await getVerifiedSession(request);
@@ -182,7 +182,7 @@ export async function PATCH(
       return NextResponse.json({ error }, { status: 403 });
     }
 
-    const { id } = params;
+    const { id } = await params;
     const body = await request.json();
     const parsed = productStockPatchSchema.safeParse(body);
     if (!parsed.success) {
@@ -268,7 +268,7 @@ export async function PATCH(
 
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await getVerifiedSession(request);
@@ -278,7 +278,7 @@ export async function DELETE(
       return NextResponse.json({ error }, { status: 403 });
     }
 
-    const { id } = params;
+    const { id } = await params;
 
     try {
       const { db } = await import("@/db");

@@ -8,7 +8,7 @@ import { createNotification } from "@/lib/notifications";
 
 export async function PATCH(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await getVerifiedSession(request);
@@ -17,7 +17,7 @@ export async function PATCH(
       return NextResponse.json({ error }, { status: 403 });
     }
 
-    const { id } = params;
+    const { id } = await params;
     const body = await request.json();
     const parsed = adminFarmerVerifySchema.safeParse(body);
     if (!parsed.success) {

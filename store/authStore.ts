@@ -33,6 +33,15 @@ export function clearClientSessionCaches() {
   } catch {
     // Ignore storage enumeration issues
   }
+  try {
+    if ("caches" in window) {
+      void window.caches.keys().then((keys) =>
+        Promise.all(keys.map((key) => window.caches.delete(key)))
+      );
+    }
+  } catch {
+    // Ignore cache storage issues
+  }
 }
 
 export const useAuthStore = create<AuthState>()(

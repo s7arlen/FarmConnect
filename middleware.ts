@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getSessionFromRequest } from "@/lib/auth";
+import { getBaseUrl } from "@/lib/oauth";
 
 // Specific protected routes → allowed roles
 const PROTECTED_ROUTES: Record<string, string[]> = {
@@ -58,12 +59,7 @@ const PUBLIC_PATHS = [
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
-  const proto =
-    request.headers.get("x-forwarded-proto") ||
-    request.nextUrl.protocol.replace(":", "") ||
-    "http";
-  const requestOrigin = host ? `${proto}://${host}` : request.nextUrl.origin;
+  const requestOrigin = getBaseUrl(request);
 
   const redirectTo = (targetPath: string, fromPath?: string) => {
     const dest = new URL(targetPath, requestOrigin);

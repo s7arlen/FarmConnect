@@ -6,6 +6,15 @@ import { requireRole } from "@/lib/auth";
 import { getVerifiedSession } from "@/lib/session-server";
 import { sendTransactionalEmail } from "@/lib/email";
 
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
 export async function GET(request: NextRequest) {
   const session = await getVerifiedSession(request);
   const { authorized, error } = requireRole(session, ["ADMIN"]);
@@ -57,7 +66,7 @@ export async function POST(request: NextRequest) {
     const parsed = contactSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.errors[0]?.message || "Invalid contact form input." },
+        { error: parsed.error.issues[0]?.message || "Invalid contact form input." },
         { status: 400 }
       );
     }
@@ -85,11 +94,14 @@ export async function POST(request: NextRequest) {
 
     const supportEmail = process.env.SUPPORT_EMAIL?.trim();
     if (supportEmail) {
+      const safeName = escapeHtml(name);
+      const safeEmail = escapeHtml(email);
+      const safeMessage = escapeHtml(message).replaceAll("\n", "<br/>");
       await sendTransactionalEmail({
         to: supportEmail,
         subject: `[FarmConnect Contact] ${name}`,
         text: `From: ${name} <${email}>\n\n${message}`,
-        html: `<p><strong>From:</strong> ${name} (${email})</p><p>${message.replaceAll("\n", "<br/>")}</p>`,
+        html: `<p><strong>From:</strong> ${safeName} (${safeEmail})</p><p>${safeMessage}</p>`,
       });
     }
 

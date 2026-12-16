@@ -18,6 +18,9 @@ const client = postgres(process.env.DATABASE_URL!);
 const db = drizzle(client, { schema });
 
 async function seed() {
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Refusing to run development seed script in production.");
+  }
   console.log("🌱 Seeding FarmConnect database...\n");
 
   try {

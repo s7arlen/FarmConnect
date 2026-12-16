@@ -8,13 +8,15 @@ import { createNotification, type AppNotificationType } from "@/lib/notification
 
 export async function PATCH(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await getVerifiedSession(request);
     if (!session) {
       return NextResponse.json({ error: "Authentication required" }, { status: 401 });
     }
+
+    const { id: orderId } = await params;
 
     const body = await request.json();
     const parsed = orderStatusPatchSchema.safeParse(body);
@@ -44,7 +46,7 @@ export async function PATCH(
         const [order] = await tx
           .select()
           .from(orders)
-          .where(eq(orders.id, params.id));
+          .where(eq(orders.id, orderId));
 
         if (!order) {
           return { error: "Order not found", status: 404 as const };
@@ -107,7 +109,7 @@ export async function PATCH(
             paidAt,
             updatedAt: new Date(),
           })
-          .where(and(eq(orders.id, params.id), eq(orders.status, order.status)))
+          .where(and(eq(orders.id, orderId), eq(orders.status, order.status)))
           .returning();
 
         if (!updated) {
@@ -125,7 +127,7 @@ export async function PATCH(
           const items = await tx
             .select()
             .from(orderItems)
-            .where(eq(orderItems.orderId, params.id));
+            .where(eq(orderItems.orderId, orderId));
 
           for (const item of items) {
             await tx
@@ -156,7 +158,7 @@ export async function PATCH(
         await logSecurityEvent({
           eventType: "ORDER_PAYMENT_UPDATED",
           actorId: session.userId,
-          targetId: params.id,
+          targetId: orderId,
           ip: clientIp,
           details: `paymentStatus=${txOutcome.nextPaymentStatus}`,
         });
@@ -189,7 +191,7 @@ export async function PATCH(
           { status: 503 }
         );
       }
-      return NextResponse.json({ order: { id: params.id, status, paymentStatus } });
+      return NextResponse.json({ order: { id: orderId, status, paymentStatus } });
     }
   } catch {
     return NextResponse.json(

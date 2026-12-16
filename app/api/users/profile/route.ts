@@ -93,7 +93,7 @@ export async function PATCH(request: NextRequest) {
         .optional()
         .or(z.literal("")),
       defaultAddress: z.string().trim().max(500).optional().or(z.literal("")),
-      preferences: z.record(z.unknown()).optional(),
+      preferences: z.record(z.string(), z.unknown()).optional(),
     });
 
     const parsed = schema.safeParse(body);

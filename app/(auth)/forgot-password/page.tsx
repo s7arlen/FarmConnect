@@ -7,10 +7,13 @@ import { ArrowLeft, ArrowRight, Mail, Loader2, CheckCircle2, ShieldCheck } from 
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { BrandLogo } from "@/components/shared/BrandLogo";
+import { TurnstileWidget } from "@/components/shared/TurnstileWidget";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [website, setWebsite] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -22,6 +25,12 @@ export default function ForgotPasswordPage() {
       setErrorMessage("Please enter your registered email address.");
       return;
     }
+    if (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY && !turnstileToken) {
+      const err = "Please complete the human verification challenge.";
+      setErrorMessage(err);
+      toast.error(err);
+      return;
+    }
 
     setLoading(true);
     setErrorMessage(null);
@@ -30,7 +39,7 @@ export default function ForgotPasswordPage() {
       const response = await fetch("/api/auth/forgot-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: cleanEmail, website }),
+        body: JSON.stringify({ email: cleanEmail, website, turnstileToken }),
       });
 
       const data = await response.json();
@@ -39,10 +48,12 @@ export default function ForgotPasswordPage() {
         const err = data.error || "Unable to send reset link. Please check your email.";
         setErrorMessage(err);
         toast.error(err);
+        setTurnstileResetKey((k) => k + 1);
         return;
       }
 
       setSubmitted(true);
+      setTurnstileResetKey((k) => k + 1);
       toast.success("Password reset instructions sent!");
     } catch {
       const err = "Network connection error. Please try again.";
@@ -263,6 +274,11 @@ export default function ForgotPasswordPage() {
                 autoComplete="off"
                 aria-hidden="true"
                 className="sr-only"
+              />
+
+              <TurnstileWidget
+                onTokenChange={setTurnstileToken}
+                resetKey={turnstileResetKey}
               />
 
               <div className="pt-2">

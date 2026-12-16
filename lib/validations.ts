@@ -16,7 +16,7 @@ export const registerSchema = z
       .regex(/[0-9]/, "Password must contain at least one number"),
     confirmPassword: z.string(),
     role: z.enum(["BUYER", "FARMER", "BULK_BUYER"], {
-      required_error: "Please select a role",
+      error: "Please select a role",
     }),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -34,11 +34,11 @@ export const productSchema = z.object({
   category: z.string().min(1, "Category is required"),
   description: z.string().max(500).optional(),
   price: z
-    .number({ invalid_type_error: "Price must be a number" })
+    .number({ error: "Price must be a number" })
     .positive("Price must be greater than 0")
     .max(100000, "Price seems too high"),
   quantity: z
-    .number({ invalid_type_error: "Quantity must be a number" })
+    .number({ error: "Quantity must be a number" })
     .int("Quantity must be a whole number")
     .positive("Quantity must be greater than 0"),
   unit: z.enum(["kg", "g", "piece", "dozen", "bundle", "litre", "packet"]),
@@ -49,7 +49,7 @@ export const productSchema = z.object({
 
 export const productUpdateSchema = productSchema.extend({
   quantity: z
-    .number({ invalid_type_error: "Quantity must be a number" })
+    .number({ error: "Quantity must be a number" })
     .int("Quantity must be a whole number")
     .min(0, "Quantity cannot be negative"),
 });
@@ -68,7 +68,8 @@ export const orderSchema = z.object({
         quantity: z.number().int().positive("Quantity must be at least 1"),
       })
     )
-    .min(1, "Order must have at least one item"),
+    .min(1, "Order must have at least one item")
+    .max(100, "Order cannot exceed 100 line items"),
 });
 
 export const reviewSchema = z.object({
@@ -82,12 +83,12 @@ export const reviewSchema = z.object({
 export const bulkRequestSchema = z.object({
   productName: z.string().min(2, "Product name is required"),
   quantity: z
-    .number({ invalid_type_error: "Quantity must be a number" })
+    .number({ error: "Quantity must be a number" })
     .int()
     .positive("Quantity must be greater than 0"),
   unit: z.string().min(1, "Unit is required"),
   maxPrice: z
-    .number({ invalid_type_error: "Max price must be a number" })
+    .number({ error: "Max price must be a number" })
     .positive("Price must be greater than 0"),
   requiredDate: z.string().min(1, "Required date is needed"),
   maxDistance: z.number().positive().optional(),

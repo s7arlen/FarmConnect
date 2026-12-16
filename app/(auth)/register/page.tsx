@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { BotanicalCorners } from "@/components/auth/BotanicalCorners";
 import { FARM_EASE } from "@/components/motion/MotionPrimitives";
+import { TurnstileWidget } from "@/components/shared/TurnstileWidget";
 
 const ROLE_OPTIONS = [
   {
@@ -55,6 +56,8 @@ function RegisterForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [website, setWebsite] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -112,6 +115,13 @@ function RegisterForm() {
   const selectedRole = watch("role");
 
   async function onSubmit(data: RegisterInput) {
+    if (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY && !turnstileToken) {
+      const msg = "Please complete the human verification challenge.";
+      setErrorMessage(msg);
+      toast.error(msg);
+      return;
+    }
+
     setLoading(true);
     setErrorMessage(null);
 
@@ -119,7 +129,7 @@ function RegisterForm() {
       const response = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...data, website }),
+        body: JSON.stringify({ ...data, website, turnstileToken }),
       });
 
       const result = await response.json();
@@ -129,6 +139,7 @@ function RegisterForm() {
           result.error || "Registration failed. Please check your details.";
         setErrorMessage(msg);
         toast.error(msg);
+        setTurnstileResetKey((k) => k + 1);
         return;
       }
 
@@ -499,6 +510,12 @@ function RegisterForm() {
               autoComplete="off"
               aria-hidden="true"
               className="sr-only"
+            />
+
+            <TurnstileWidget
+              onTokenChange={setTurnstileToken}
+              resetKey={turnstileResetKey}
+              className="pt-1 flex justify-center"
             />
 
             {/* Primary CTA */}

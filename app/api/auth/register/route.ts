@@ -131,11 +131,17 @@ export async function POST(request: NextRequest) {
 
       const baseUrl = getBaseUrl(request);
       const verifyUrl = `${baseUrl}/verify?token=${rawVerifyToken}`;
+      const safeName = createdUser.user.name
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
       await sendTransactionalEmail({
         to: normalizedEmail,
         subject: "Verify your FarmConnect email",
         text: `Welcome to FarmConnect! Verify your email address: ${verifyUrl}`,
-        html: `<p>Welcome to FarmConnect, ${createdUser.user.name}!</p><p><a href="${verifyUrl}">Verify Email Address</a></p>`,
+        html: `<p>Welcome to FarmConnect, ${safeName}!</p><p><a href="${verifyUrl}">Verify Email Address</a></p>`,
       });
 
       await logSecurityEvent({

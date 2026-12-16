@@ -62,7 +62,7 @@ export default function EditProductPage() {
     watch,
     reset,
     formState: { errors },
-  } = useForm<ProductInput>({
+  } = useForm({
     resolver: zodResolver(productUpdateSchema),
     defaultValues: {
       name: initialProduct?.name || "",

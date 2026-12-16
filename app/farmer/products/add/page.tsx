@@ -77,7 +77,7 @@ export default function AddProductPage() {
     setValue,
     watch,
     formState: { errors },
-  } = useForm<ProductInput>({
+  } = useForm({
     resolver: zodResolver(productSchema),
     defaultValues: {
       name: "Fresh Red Tomatoes",
