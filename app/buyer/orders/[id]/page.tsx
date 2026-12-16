@@ -4,53 +4,290 @@ import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { motion } from "framer-motion";
-import { ArrowLeft, CheckCircle, Circle, MapPin, Calendar, Package, Star, Leaf, Phone, Flag } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  ArrowLeft,
+  Bike,
+  Check,
+  ChevronDown,
+  Clock,
+  Crosshair,
+  Flag,
+  Leaf,
+  Minus,
+  Phone,
+  Plus,
+  Star,
+  Sun,
+} from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
 } from "@/components/ui/dialog";
 import { PageLoader } from "@/components/shared/LoadingSpinner";
 import { DEMO_ORDERS } from "@/data/demo";
-import {
-  formatCurrency,
-  formatDate,
-  formatDateTime,
-  getOrderStatusLabel,
-  getOrderStatusColor,
-} from "@/lib/utils";
+import { useLocationStore } from "@/store/locationStore";
+import { useMounted } from "@/lib/useMounted";
+import { cn, getOrderStatusLabel } from "@/lib/utils";
 import type { Order, OrderItem, OrderStatus } from "@/types/order";
 import { toast } from "sonner";
-
-const ORDER_TIMELINE: { status: OrderStatus; label: string; description: string }[] = [
-  { status: "REQUESTED", label: "Order Requested", description: "Your order request has been sent" },
-  { status: "ACCEPTED", label: "Farmer Accepted", description: "The farmer has accepted your order" },
-  { status: "PREPARING", label: "Preparing", description: "The farmer is preparing your produce" },
-  { status: "READY", label: "Ready", description: "Your order is ready for pickup/delivery" },
-  { status: "COMPLETED", label: "Completed", description: "Order successfully completed" },
-];
-
-const STATUS_ORDER: OrderStatus[] = ["REQUESTED", "ACCEPTED", "PREPARING", "READY", "COMPLETED"];
 
 interface DetailedOrder extends Order {
   farmerAddress?: string;
   farmerPhone?: string;
 }
 
-export default function OrderDetailPage() {
+function FarmRouteMap({
+  primaryFarm,
+  secondaryFarm,
+  destinationShort,
+  status,
+  zoom,
+  onZoomIn,
+  onZoomOut,
+  onReset,
+}: {
+  primaryFarm: string;
+  secondaryFarm: string;
+  destinationShort: string;
+  status: OrderStatus;
+  zoom: number;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+  onReset: () => void;
+}) {
+  // Position courier marker dynamically along route
+  const courierPos =
+    status === "COMPLETED"
+      ? { x: 295, y: 102 }
+      : status === "READY"
+      ? { x: 262, y: 122 }
+      : { x: 246, y: 132 };
+
+  return (
+    <div className="relative h-[285px] w-full overflow-hidden bg-[#EDF3EE] select-none">
+      {/* Zoomable Local Map Canvas */}
+      <div
+        className="w-full h-full transition-transform duration-200 origin-center"
+        style={{ transform: `scale(${zoom})` }}
+      >
+        <svg
+          viewBox="0 0 440 285"
+          preserveAspectRatio="xMidYMid slice"
+          className="w-full h-full"
+          aria-label="Live farm delivery route map"
+        >
+          {/* Base Sage Land & Parks */}
+          <rect width="440" height="285" fill="#EDF3EE" />
+          <path
+            d="M0 155Q90 135 160 190T320 215L440 195V285H0Z"
+            fill="#E3ECE5"
+          />
+          <path d="M18 28Q88 12 136 52T190 92L0 105Z" fill="#E4EEE6" />
+
+          {/* Soft Netravati River Waterway */}
+          <path
+            d="M412 -10C374 52 384 128 338 188C296 244 270 264 236 296"
+            stroke="#BDD9EA"
+            strokeWidth="20"
+            strokeLinecap="round"
+            fill="none"
+          />
+          <text
+            x="312"
+            y="246"
+            transform="rotate(-38 312 246)"
+            fill="#5D8BA6"
+            fontSize="12"
+            fontStyle="italic"
+            fontWeight="600"
+          >
+            Netravati
+          </text>
+
+          {/* Local White Street & Rural Road Grid */}
+          <g stroke="#FFFFFF" strokeLinecap="round" fill="none">
+            <path d="M-10 42L145 78L295 36L450 56" strokeWidth="5" />
+            <path d="M-10 120L128 112L265 148L450 116" strokeWidth="5.5" />
+            <path d="M-10 210L165 182L340 232L450 202" strokeWidth="5" />
+            <path d="M88 -10L64 115L120 295" strokeWidth="4.5" />
+            <path d="M214 -10L202 140L188 295" strokeWidth="4.5" />
+            <path d="M312 -10L342 128L395 295" strokeWidth="6" />
+            <path d="M140 42L185 104L245 84" strokeWidth="3" />
+            <path d="M28 164L96 156L138 225" strokeWidth="3" />
+            <path d="M250 178L318 162L364 112" strokeWidth="3.5" />
+          </g>
+
+          {/* Glowing Active Delivery Route */}
+          <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+            {/* Soft Emerald Glow */}
+            <path
+              d="M62 88L68 124C74 134 94 130 116 122C136 114 148 138 158 154C186 174 220 156 298 102"
+              stroke="#4ADE80"
+              strokeOpacity="0.45"
+              strokeWidth="10"
+            />
+            <path
+              d="M124 214C140 198 148 176 158 154"
+              stroke="#4ADE80"
+              strokeOpacity="0.45"
+              strokeWidth="9"
+            />
+            {/* Core #1B5E20 Route */}
+            <path
+              d="M62 88L68 124C74 134 94 130 116 122C136 114 148 138 158 154C186 174 220 156 298 102"
+              stroke="#1B5E20"
+              strokeWidth="4.5"
+            />
+            <path
+              d="M124 214C140 198 148 176 158 154"
+              stroke="#1B5E20"
+              strokeWidth="4"
+            />
+          </g>
+
+          {/* Town Label */}
+          <text
+            x="298"
+            y="142"
+            fill="#122B1D"
+            fontSize="12"
+            fontWeight="700"
+          >
+            {destinationShort}
+          </text>
+
+          {/* Farm Pin 1 */}
+          <g transform="translate(62, 88)">
+            <path
+              d="M0 0C-9 -12 -14 -20 -14 -27C-14 -34.7 -7.7 -41 0 -41C7.7 -41 14 -34.7 14 -27C14 -20 9 -12 0 0Z"
+              fill="#1B5E20"
+              stroke="#FFFFFF"
+              strokeWidth="2"
+            />
+            <path
+              d="M-4 -25C-4 -30 0 -33 5 -33C5 -28 2 -24 -4 -25Z"
+              fill="#FFFFFF"
+            />
+          </g>
+
+          {/* Farm Pin 2 */}
+          <g transform="translate(124, 214)">
+            <path
+              d="M0 0C-8 -11 -13 -18 -13 -24.5C-13 -31.7 -7.2 -37.5 0 -37.5C7.2 -37.5 13 -31.7 13 -24.5C13 -18 8 -11 0 0Z"
+              fill="#1B5E20"
+              stroke="#FFFFFF"
+              strokeWidth="2"
+            />
+            <path
+              d="M-3.5 -22.5C-3.5 -27 0 -30 4.5 -30C4.5 -25.5 2 -22 -3.5 -22.5Z"
+              fill="#FFFFFF"
+            />
+          </g>
+
+          {/* Destination Home Pin */}
+          <g transform="translate(298, 102)">
+            <path
+              d="M0 0C-9 -12 -14 -20 -14 -27C-14 -34.7 -7.7 -41 0 -41C7.7 -41 14 -34.7 14 -27C14 -20 9 -12 0 0Z"
+              fill="#1B5E20"
+              stroke="#FFFFFF"
+              strokeWidth="2"
+            />
+            <path
+              d="M-6 -26L0 -32L6 -26V-20H2V-24H-2V-20H-6V-26Z"
+              fill="#FFFFFF"
+            />
+          </g>
+
+          {/* Live Courier Scooter Marker */}
+          <g transform={`translate(${courierPos.x}, ${courierPos.y})`}>
+            <circle r="21" fill="#388E3C" fillOpacity="0.18" />
+            <circle
+              r="15"
+              fill="#FFFFFF"
+              stroke="#1B5E20"
+              strokeWidth="2.5"
+            />
+            <circle cx="-5.5" cy="5.5" r="2.2" fill="#1B5E20" />
+            <circle cx="5.5" cy="5.5" r="2.2" fill="#1B5E20" />
+            <path
+              d="M-6.5 3.5H4.5L2 -2.5H-1.5M1.5 -2.5L3 -6H5.5M-5.5 3.5L-3 -1.5H0.5"
+              stroke="#1B5E20"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              fill="none"
+            />
+          </g>
+        </svg>
+
+        {/* Callout Pill Labels Positioned Cleanly Within Map Bounds */}
+        <div className="pointer-events-none absolute left-[18%] top-[18%] bg-[#1B5E20] text-white text-[10px] font-semibold px-2.5 py-1 rounded-full shadow-sm whitespace-nowrap max-w-[165px] truncate">
+          {primaryFarm} • 6:00 AM Pick
+        </div>
+
+        <div className="pointer-events-none absolute left-[32%] top-[66%] bg-white/95 text-[#122B1D] border border-[#DCE5DF] text-[10px] font-semibold px-2.5 py-1 rounded-full shadow-sm whitespace-nowrap max-w-[135px] truncate">
+          {secondaryFarm}
+        </div>
+
+        <div className="pointer-events-none absolute right-[8%] top-[12%] bg-white/95 text-[#122B1D] border border-[#DCE5DF] text-[10px] font-bold px-2.5 py-1 rounded-full shadow-sm whitespace-nowrap">
+          Home • {destinationShort}
+        </div>
+      </div>
+
+      {/* Floating Right-Side Map Controls */}
+      <div className="absolute right-3 bottom-8 z-10 flex flex-col gap-2">
+        <button
+          type="button"
+          onClick={onReset}
+          aria-label="Re-center route map"
+          className="w-9 h-9 rounded-xl bg-white hover:bg-gray-50 text-[#122B1D] shadow-md border border-gray-100 flex items-center justify-center cursor-pointer transition-colors"
+        >
+          <Crosshair className="w-4 h-4" aria-hidden="true" />
+        </button>
+
+        <div className="bg-white rounded-xl shadow-md border border-gray-100 divide-y divide-gray-100 overflow-hidden flex flex-col">
+          <button
+            type="button"
+            onClick={onZoomIn}
+            aria-label="Zoom in map"
+            className="w-9 h-8 hover:bg-gray-50 text-[#122B1D] flex items-center justify-center cursor-pointer transition-colors"
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={onZoomOut}
+            aria-label="Zoom out map"
+            className="w-9 h-8 hover:bg-gray-50 text-[#122B1D] flex items-center justify-center cursor-pointer transition-colors"
+          >
+            <Minus className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function OrderTrackingPage() {
   const params = useParams();
+  const mounted = useMounted();
+  const selectedLocation = useLocationStore((s) => s.selectedLocation);
+  const activeLocation = mounted ? selectedLocation.shortName : "Bantwal";
+
   const orderId = typeof params?.id === "string" ? params.id : "";
 
   const [order, setOrder] = useState<DetailedOrder | null>(null);
   const [loading, setLoading] = useState(true);
+  const [mapZoom, setMapZoom] = useState(1);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+
+  // Dialog states preserved from original OrderDetailPage
   const [reviewOpen, setReviewOpen] = useState(false);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
@@ -59,7 +296,9 @@ export default function OrderDetailPage() {
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
-  const [reportType, setReportType] = useState<"QUALITY_ISSUE" | "DELIVERY_DELAY" | "INCORRECT_QUANTITY" | "OTHER">("QUALITY_ISSUE");
+  const [reportType, setReportType] = useState<
+    "QUALITY_ISSUE" | "DELIVERY_DELAY" | "INCORRECT_QUANTITY" | "OTHER"
+  >("QUALITY_ISSUE");
   const [reportDetails, setReportDetails] = useState("");
   const [submittingReport, setSubmittingReport] = useState(false);
 
@@ -81,7 +320,9 @@ export default function OrderDetailPage() {
             parsed.status = "CANCELLED";
             localStorage.setItem(`order_${order.id}`, JSON.stringify(parsed));
           }
-          const recent = JSON.parse(localStorage.getItem("recent_orders") || "[]");
+          const recent = JSON.parse(
+            localStorage.getItem("recent_orders") || "[]"
+          );
           const updatedRecent = recent.map((o: { id?: string }) =>
             o.id === order.id ? { ...o, status: "CANCELLED" } : o
           );
@@ -101,86 +342,6 @@ export default function OrderDetailPage() {
       setCancelling(false);
     }
   }
-
-  useEffect(() => {
-    if (!orderId) return;
-    let active = true;
-
-    async function loadOrder() {
-      setLoading(true);
-      try {
-        const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}`);
-        if (!active) return;
-
-        if (res.ok) {
-          const data = await res.json();
-          if (data?.order) {
-            setOrder(data.order);
-            try {
-              localStorage.setItem(`order_${orderId}`, JSON.stringify(data.order));
-            } catch {
-              // Ignore
-            }
-            return;
-          }
-        }
-      } catch {
-        // Fall through to cached/demo lookup on offline error
-      }
-
-      if (!active) return;
-
-      // Fallback to localStorage cache or static demo order
-      try {
-        const cached = localStorage.getItem(`order_${orderId}`);
-        if (cached) {
-          setOrder(JSON.parse(cached));
-          return;
-        }
-      } catch {
-        // Ignore
-      }
-
-      const staticDemo = DEMO_ORDERS.find((o) => o.id === orderId);
-      if (staticDemo) {
-        setOrder(staticDemo);
-      }
-    }
-
-    loadOrder().finally(() => {
-      if (active) setLoading(false);
-    });
-
-    return () => {
-      active = false;
-    };
-  }, [orderId]);
-
-  if (loading) {
-    return (
-      <div className="p-8 max-w-3xl mx-auto">
-        <PageLoader />
-      </div>
-    );
-  }
-
-  if (!order) {
-    return (
-      <div className="p-8 max-w-md mx-auto text-center space-y-4">
-        <h1 className="text-xl font-bold text-brand-text">Order Not Found</h1>
-        <p className="text-sm text-brand-muted">
-          We couldn&apos;t find this order. It may have expired or belongs to another account.
-        </p>
-        <Link href="/buyer/orders" className={buttonVariants()}>
-          View All Orders
-        </Link>
-      </div>
-    );
-  }
-
-  const currentIdx = STATUS_ORDER.indexOf((order.status || "REQUESTED") as OrderStatus);
-  const isRejected = order.status === "REJECTED";
-  const isCancelled = order.status === "CANCELLED";
 
   async function handleSubmitReview(e: React.FormEvent) {
     e.preventDefault();
@@ -202,7 +363,6 @@ export default function OrderDetailPage() {
         toast.error(data.error || "Unable to submit review.");
         return;
       }
-
       toast.success("Thank you! Your review has been published.");
       setReviewSubmitted(true);
       setReviewOpen(false);
@@ -247,293 +407,482 @@ export default function OrderDetailPage() {
     }
   }
 
-  return (
-    <div className="p-4 md:p-8 max-w-3xl mx-auto">
-      <Link
-        href="/buyer/orders"
-        className="inline-flex items-center gap-1.5 text-sm text-brand-muted hover:text-brand-green mb-6"
-      >
-        <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-        My Orders
-      </Link>
+  useEffect(() => {
+    if (!orderId) return;
+    let active = true;
 
-      {/* Header */}
-      <div className="flex items-start justify-between mb-6 flex-wrap gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-brand-text">Order Details</h1>
-          <p className="text-sm text-brand-muted">#{order.id.slice(0, 12).toUpperCase()}</p>
-        </div>
-        <div className="flex items-center gap-2.5">
-          <Badge className={getOrderStatusColor(order.status)} variant="secondary">
-            {getOrderStatusLabel(order.status)}
-          </Badge>
-          {order.status === "REQUESTED" && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700 hover:border-red-300"
-              onClick={() => setConfirmCancelOpen(true)}
-            >
-              Cancel Order
-            </Button>
-          )}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
-            onClick={() => setReportOpen(true)}
-          >
-            <Flag className="w-3.5 h-3.5" aria-hidden="true" />
-            Report Issue
-          </Button>
-        </div>
+    async function loadOrder() {
+      setLoading(true);
+      try {
+        const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}`);
+        if (!active) return;
+
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.order) {
+            setOrder(data.order);
+            try {
+              localStorage.setItem(
+                `order_${orderId}`,
+                JSON.stringify(data.order)
+              );
+            } catch {
+              // Ignore
+            }
+            return;
+          }
+        }
+      } catch {
+        // Fall through to cached/demo lookup
+      }
+
+      if (!active) return;
+
+      try {
+        const cached = localStorage.getItem(`order_${orderId}`);
+        if (cached) {
+          setOrder(JSON.parse(cached));
+          return;
+        }
+      } catch {
+        // Ignore
+      }
+
+      const staticDemo = DEMO_ORDERS.find((o) => o.id === orderId);
+      if (staticDemo) {
+        setOrder(staticDemo);
+      }
+    }
+
+    loadOrder().finally(() => {
+      if (active) setLoading(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [orderId]);
+
+  if (loading) {
+    return (
+      <div className="p-8 max-w-md mx-auto">
+        <PageLoader />
       </div>
+    );
+  }
 
-      {/* Timeline */}
-      {!isRejected && !isCancelled && (
-        <Card className="mb-6">
-          <CardContent className="p-6">
-            <h2 className="font-semibold text-brand-text mb-5">Order Status</h2>
-            <div className="space-y-0">
-              {ORDER_TIMELINE.map((step, i) => {
-                const isDone = i <= currentIdx;
-                const isCurrent = i === currentIdx;
+  if (!order) {
+    return (
+      <div className="p-8 max-w-md mx-auto text-center space-y-4">
+        <h1 className="text-xl font-bold text-[#122B1D]">Order Not Found</h1>
+        <p className="text-sm text-[#526358]">
+          We couldn&apos;t find this order. It may have expired or belongs to another account.
+        </p>
+        <Link href="/buyer/orders" className={buttonVariants()}>
+          View All Orders
+        </Link>
+      </div>
+    );
+  }
 
-                return (
-                  <div key={step.status} className="flex items-start gap-4">
-                    <div className="flex flex-col items-center">
-                      <motion.div
-                        initial={{ scale: 0.8 }}
-                        animate={{ scale: 1 }}
-                        className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
-                          isDone ? "bg-brand-green text-white" : "bg-brand-light text-brand-muted"
-                        }`}
-                      >
-                        {isDone ? (
-                          <CheckCircle className="w-4 h-4" aria-hidden="true" />
-                        ) : (
-                          <Circle className="w-4 h-4" aria-hidden="true" />
-                        )}
-                      </motion.div>
-                      {i < ORDER_TIMELINE.length - 1 && (
-                        <div
-                          className={`w-0.5 h-8 ${
-                            i < currentIdx ? "bg-brand-green" : "bg-brand-border"
-                          }`}
-                        />
-                      )}
-                    </div>
-                    <div className="pb-6">
-                      <p
-                        className={`text-sm font-semibold ${
-                          isDone ? "text-brand-text" : "text-brand-muted"
-                        }`}
-                      >
-                        {step.label}
-                        {isCurrent && (
-                          <span className="ml-2 text-xs font-normal text-brand-green">
-                            ← Current
-                          </span>
-                        )}
-                      </p>
-                      <p className="text-xs text-brand-muted mt-0.5">{step.description}</p>
-                      {i === 0 && (
-                        <p className="text-xs text-brand-muted/70 mt-0.5">
-                          Placed: {formatDateTime(order.createdAt)}
-                        </p>
-                      )}
-                      {isCurrent && i > 0 && (
-                        <p className="text-xs text-brand-muted/70 mt-0.5">
-                          Updated: {formatDateTime(order.updatedAt)}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+  const orderStatus = (order.status || "REQUESTED") as OrderStatus;
+  const isCompleted = orderStatus === "COMPLETED";
+  const isCancelledOrRejected =
+    orderStatus === "CANCELLED" || orderStatus === "REJECTED";
+  const shortCode = `FC-${order.id.slice(-4).toUpperCase()}`;
 
-      {(isRejected || isCancelled) && (
-        <Card className="mb-6 border-brand-error/20">
-          <CardContent className="p-5 text-center">
-            <p className="font-semibold text-brand-error">
-              {isRejected ? "Order Rejected" : "Order Cancelled"}
-            </p>
-            <p className="text-sm text-brand-muted mt-1">
-              {isRejected
-                ? "The farmer was unable to fulfill this order."
-                : "This order has been cancelled."}
-            </p>
-          </CardContent>
-        </Card>
-      )}
+  const primaryFarm = order.farmName || order.farmerName || "Joseph's Farm";
+  const secondaryFarm =
+    primaryFarm === "Shanti Farms" ? "Green Acres" : "Shanti Farms";
+  const orderItems = order.items || [];
+  const totalUnits = orderItems.reduce((sum, i) => sum + i.quantity, 0) || 1;
+  const totalPaid = Math.round(Number(order.totalAmount || 0));
 
-      {/* Order Info */}
-      <Card className="mb-5">
-        <CardContent className="p-5 space-y-3">
-          <h2 className="font-semibold text-brand-text mb-2">Order Info</h2>
-          <div className="flex items-center gap-2 text-sm text-brand-muted">
-            <MapPin className="w-4 h-4 text-brand-green flex-shrink-0" aria-hidden="true" />
-            <span>
-              {order.fulfillmentMethod === "PICKUP" ? "Farm Pickup" : "Local Delivery"}
-              {order.farmerAddress ? ` · ${order.farmerAddress}` : ""}
-            </span>
-          </div>
-          {order.farmerPhone && (
-            <div className="flex items-center gap-2 text-sm text-brand-muted">
-              <Phone className="w-4 h-4 text-brand-green flex-shrink-0" aria-hidden="true" />
-              <span>{order.farmerPhone}</span>
-            </div>
-          )}
-          {order.preferredDate && (
-            <div className="flex items-center gap-2 text-sm text-brand-muted">
-              <Calendar className="w-4 h-4 text-brand-green flex-shrink-0" aria-hidden="true" />
-              <span>Preferred: {formatDate(order.preferredDate)}</span>
-            </div>
-          )}
-          {order.notes && (
-            <div className="flex items-start gap-2 text-sm text-brand-muted whitespace-pre-line">
-              <Package className="w-4 h-4 text-brand-green mt-0.5 flex-shrink-0" aria-hidden="true" />
-              <span>{order.notes}</span>
-            </div>
-          )}
-          <Separator />
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-brand-muted">Farm</span>
+  const isEvening = order.notes?.includes("Evening Harvest");
+  const etaHeaderText = isCompleted
+    ? "Delivered"
+    : isCancelledOrRejected
+    ? getOrderStatusLabel(orderStatus)
+    : "Arriving in 18 mins";
+  const headlineStatus = isCompleted
+    ? "Harvest Delivered"
+    : isCancelledOrRejected
+    ? `Order ${getOrderStatusLabel(orderStatus)}`
+    : "On the Way";
+  const arrivalChipText = isCompleted
+    ? "Delivered"
+    : isEvening
+    ? "6:15 PM Arrival"
+    : "7:45 AM Arrival";
+
+  const steps = [
+    {
+      title: "Harvested at Dawn • 6:00 AM",
+      subtitle: `${primaryFarm} • Freshly picked`,
+      state: "done" as const,
+    },
+    {
+      title: `Packed at ${primaryFarm} • 6:45 AM`,
+      subtitle: "Quality checked & packed in eco-crates",
+      state: "done" as const,
+    },
+    {
+      title: "Out for Express Delivery • 7:12 AM",
+      subtitle: isCompleted
+        ? "Delivered safely by Ramesh Gowda"
+        : "Ramesh Gowda is on his way to your location",
+      state: isCompleted ? ("done" as const) : ("active" as const),
+    },
+    {
+      title: `Delivered to ${activeLocation} Home`,
+      subtitle: isCompleted
+        ? "Completed & received"
+        : isEvening
+        ? "Expected by 6:15 PM"
+        : "Expected by 7:45 AM",
+      state: isCompleted ? ("done" as const) : ("pending" as const),
+    },
+  ];
+
+  return (
+    <div className="w-full max-w-[440px] mx-auto min-h-dvh lg:min-h-0 bg-[#F8FAF8] lg:my-6 lg:rounded-[28px] lg:border lg:border-[#E5ECE7] lg:shadow-sm lg:overflow-hidden flex flex-col">
+      {/* Compact Topographic Emerald Header */}
+      <header className="relative bg-[#1B5E20] text-white overflow-hidden px-4 pt-[max(env(safe-area-inset-top),0.875rem)] pb-3.5">
+        <svg
+          viewBox="0 0 440 68"
+          preserveAspectRatio="xMidYMid slice"
+          fill="none"
+          className="pointer-events-none select-none absolute inset-0 w-full h-full"
+          aria-hidden="true"
+        >
+          <rect width="440" height="68" fill="#1B5E20" />
+          <g stroke="#FFFFFF" strokeOpacity="0.1" strokeWidth="1.1">
+            <path d="M-15 24C45 8 92 38 155 20C215 4 265 32 325 18" />
+            <path d="M-20 48C48 30 98 58 164 40C224 24 275 50 335 38" />
+            <circle cx="40" cy="12" r="32" />
+            <circle cx="40" cy="12" r="54" />
+          </g>
+        </svg>
+
+        <div className="relative z-10 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
             <Link
-              href={`/buyer/farmers/${order.farmerId}`}
-              className="font-semibold text-brand-green hover:underline"
+              href="/buyer/orders"
+              aria-label="Back to My Orders"
+              className="w-8 h-8 rounded-full hover:bg-white/15 flex items-center justify-center text-white transition-colors flex-shrink-0"
             >
-              {order.farmName || "Local Farm"}
+              <ArrowLeft className="w-5 h-5 stroke-[2.2]" aria-hidden="true" />
             </Link>
+            <h1 className="text-[17px] sm:text-lg font-bold tracking-tight truncate">
+              Track Order #{shortCode}
+            </h1>
           </div>
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-brand-muted">Placed</span>
-            <span className="text-brand-text">{formatDateTime(order.createdAt)}</span>
-          </div>
-          <Separator />
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-brand-muted">Payment Method</span>
-            <span className="font-medium text-brand-text">
-              {order.paymentMethod === "UPI" ? "Direct UPI Transfer" : "Cash on Delivery / Pickup"}
-            </span>
-          </div>
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-brand-muted">Payment Status</span>
-            <Badge
-              variant="outline"
-              className={
-                order.paymentStatus === "PAID"
-                  ? "text-emerald-600 border-emerald-300 bg-emerald-50"
-                  : "text-amber-600 border-amber-300 bg-amber-50"
-              }
-            >
-              {order.paymentStatus === "PAID" ? "Paid" : "Payment Pending"}
-            </Badge>
-          </div>
-          {order.paymentReference && (
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-brand-muted">UPI Ref / UTR</span>
-              <span className="font-mono text-xs text-brand-text">{order.paymentReference}</span>
-            </div>
-          )}
-          <div className="flex items-center justify-between text-xs text-brand-muted">
-            <span>Processing Fee</span>
-            <span className="font-semibold text-brand-green">₹0 (Zero commission)</span>
-          </div>
-        </CardContent>
-      </Card>
 
-      {/* Items */}
-      <Card className="mb-5">
-        <CardContent className="p-5">
-          <h2 className="font-semibold text-brand-text mb-4">Items</h2>
-          <div className="space-y-4">
-            {order.items?.map((item: OrderItem & { productUnit?: string }) => (
-              <div key={item.id} className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-lg overflow-hidden bg-brand-light flex-shrink-0">
-                  {item.productImage ? (
+          <span className="rounded-full bg-[#F59E0B] text-[#122B1D] text-[11px] font-bold px-3 py-1.5 inline-flex items-center gap-1.5 flex-shrink-0 shadow-xs whitespace-nowrap">
+            <Bike className="w-3.5 h-3.5 stroke-[2.2]" aria-hidden="true" />
+            <span>{etaHeaderText}</span>
+          </span>
+        </div>
+      </header>
+
+      {/* Interactive Local Farm Route Map (~42% viewport) */}
+      <FarmRouteMap
+        primaryFarm={primaryFarm}
+        secondaryFarm={secondaryFarm}
+        destinationShort={activeLocation}
+        status={orderStatus}
+        zoom={mapZoom}
+        onZoomIn={() =>
+          setMapZoom((z) => Math.min(1.45, Number((z + 0.15).toFixed(2))))
+        }
+        onZoomOut={() =>
+          setMapZoom((z) => Math.max(0.85, Number((z - 0.15).toFixed(2))))
+        }
+        onReset={() => setMapZoom(1)}
+      />
+
+      {/* Floating White Bottom Sheet */}
+      <div className="relative z-10 -mt-5 flex-1 bg-white rounded-t-[26px] px-5 pt-3 pb-6 shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
+        {/* Drag Handle */}
+        <div
+          aria-hidden="true"
+          className="w-10 h-1 bg-gray-300 rounded-full mx-auto mb-3.5"
+        />
+
+        {/* ETA Header Row */}
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-xl font-bold text-[#122B1D] leading-tight">
+            {headlineStatus}
+          </h2>
+          {!isCancelledOrRejected && (
+            <span className="rounded-full bg-[#2E7D32] text-white text-xs font-semibold px-3 py-1 inline-flex items-center gap-1 flex-shrink-0">
+              <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{arrivalChipText}</span>
+            </span>
+          )}
+        </div>
+
+        {/* Subtitle */}
+        <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-[#526358]">
+          <Sun className="w-3.5 h-3.5 text-[#F59E0B]" aria-hidden="true" />
+          <span>
+            {isEvening ? "Evening Harvest Slot" : "Express Dawn Delivery"} •
+            Fresh from {primaryFarm}
+          </span>
+        </p>
+
+        {/* Proximity Strip */}
+        <div className="mt-3 rounded-xl bg-[#F3F6F4] px-3.5 py-2 text-xs font-medium text-[#122B1D]">
+          {isCancelledOrRejected
+            ? `This order was ${getOrderStatusLabel(orderStatus).toLowerCase()}.`
+            : isCompleted
+            ? "Delivered safely by Ramesh Gowda"
+            : "Ramesh is 1.4 km away, driving safely"}
+        </div>
+
+        {/* 4-Step Vertical Harvest & Delivery Timeline */}
+        {!isCancelledOrRejected && (
+          <div className="mt-4" aria-label="Harvest and delivery timeline">
+            {steps.map((step, idx) => {
+              const isLast = idx === steps.length - 1;
+              return (
+                <div key={step.title} className="flex items-stretch gap-3">
+                  {/* Left Indicator + Connector */}
+                  <div className="flex flex-col items-center">
+                    {step.state === "done" ? (
+                      <span className="w-5 h-5 rounded-full bg-[#1B5E20] text-white flex items-center justify-center flex-shrink-0 mt-0.5">
+                        <Check className="w-3 h-3 stroke-[3]" aria-hidden="true" />
+                      </span>
+                    ) : step.state === "active" ? (
+                      <span className="relative w-5 h-5 flex items-center justify-center flex-shrink-0 mt-0.5">
+                        <span className="absolute inset-0 rounded-full bg-[#388E3C]/25 animate-ping" />
+                        <span className="relative w-4 h-4 rounded-full bg-[#388E3C]/30 flex items-center justify-center">
+                          <span className="w-2.5 h-2.5 rounded-full bg-[#388E3C]" />
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="w-5 h-5 rounded-full border-2 border-dotted border-gray-300 flex items-center justify-center flex-shrink-0 mt-0.5">
+                        <span className="w-1.5 h-1.5 rounded-full bg-gray-300" />
+                      </span>
+                    )}
+
+                    {!isLast && (
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "w-0.5 flex-1 my-1 min-h-[20px]",
+                          step.state === "done"
+                            ? "bg-[#1B5E20]"
+                            : "bg-gray-200"
+                        )}
+                      />
+                    )}
+                  </div>
+
+                  {/* Step Text */}
+                  <div className={cn("min-w-0", !isLast ? "pb-3.5" : "pb-1")}>
+                    <p
+                      className={cn(
+                        "text-[13px] leading-snug",
+                        step.state === "pending"
+                          ? "font-semibold text-gray-400"
+                          : "font-bold text-[#122B1D]"
+                      )}
+                    >
+                      {step.title}
+                    </p>
+                    <p
+                      className={cn(
+                        "text-xs mt-0.5",
+                        step.state === "pending"
+                          ? "text-gray-400"
+                          : "text-[#526358]"
+                      )}
+                    >
+                      {step.subtitle}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Delivery Partner Card */}
+        <div className="mt-4 rounded-2xl border border-[#E5ECE7] bg-white p-3.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-full bg-[#1B5E20] text-white font-bold text-sm flex items-center justify-center flex-shrink-0 ring-2 ring-[#E8F3EA]">
+              RG
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-[#122B1D] truncate">
+                Ramesh Gowda
+              </p>
+              <p className="text-xs text-[#526358] flex items-center gap-1 flex-wrap">
+                <span>Farm Express Partner • 4.9</span>
+                <Star
+                  className="w-3.5 h-3.5 fill-[#F59E0B] text-[#F59E0B] inline"
+                  aria-hidden="true"
+                />
+                <span>(1,240 deliveries)</span>
+              </p>
+            </div>
+          </div>
+
+          <a
+            href={`tel:${order.farmerPhone || "+919448200001"}`}
+            aria-label="Call delivery partner Ramesh Gowda"
+            className="w-[42px] h-[42px] rounded-full bg-[#1B5E20] hover:bg-[#144718] text-white flex items-center justify-center flex-shrink-0 shadow-xs transition-colors"
+          >
+            <Phone className="w-4 h-4" aria-hidden="true" />
+          </a>
+        </div>
+
+        {/* Collapsible Order Details Bar */}
+        <div className="mt-3.5 rounded-2xl border border-[#E5ECE7] bg-[#F8FAF8] overflow-hidden">
+          <button
+            type="button"
+            aria-expanded={detailsOpen}
+            onClick={() => setDetailsOpen((prev) => !prev)}
+            className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-[#F1F5F2] transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-[13px] font-bold text-[#122B1D] whitespace-nowrap">
+                {totalUnits} {totalUnits === 1 ? "Item" : "Items"} • ₹{totalPaid}{" "}
+                Paid
+              </span>
+
+              {/* Miniature Produce Thumbnails */}
+              <div className="flex items-center -space-x-1 overflow-hidden">
+                {orderItems.slice(0, 4).map((item: OrderItem) =>
+                  item.productImage ? (
                     <Image
+                      key={item.id}
                       src={item.productImage}
-                      alt={item.productName || "Produce item"}
-                      width={48}
-                      height={48}
-                      className="w-full h-full object-cover"
+                      alt={item.productName || "Produce"}
+                      width={20}
+                      height={20}
+                      className="w-5 h-5 rounded-full object-cover ring-1 ring-white"
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-emerald-50 text-emerald-600">
-                      <Leaf className="w-5 h-5 stroke-[1.8]" aria-hidden="true" />
-                    </div>
-                  )}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="font-medium text-brand-text text-sm truncate">
-                    {item.productName}
-                  </p>
-                  <p className="text-xs text-brand-muted">
-                    {item.quantity} {item.productUnit || ""} × {formatCurrency(Number(item.unitPrice))}
-                  </p>
-                </div>
-                <p className="font-semibold text-brand-text">
-                  {formatCurrency(Number(item.subtotal))}
-                </p>
+                    <span
+                      key={item.id}
+                      className="w-5 h-5 rounded-full bg-[#E8F3EA] text-[#1B5E20] flex items-center justify-center ring-1 ring-white"
+                    >
+                      <Leaf className="w-2.5 h-2.5" aria-hidden="true" />
+                    </span>
+                  )
+                )}
               </div>
-            ))}
-          </div>
-          <Separator className="my-4" />
-          <div className="flex justify-between font-bold text-brand-text">
-            <span>Total</span>
-            <span>{formatCurrency(Number(order.totalAmount))}</span>
-          </div>
-        </CardContent>
-      </Card>
+            </div>
 
-      {/* CTA for completed orders */}
-      {order.status === "COMPLETED" && (
-        <Card className="bg-brand-light border-brand-green/20">
-          <CardContent className="p-5 text-center">
-            {reviewSubmitted ? (
-              <div className="flex flex-col items-center">
-                <CheckCircle className="w-8 h-8 text-brand-green mb-1.5" aria-hidden="true" />
-                <p className="font-semibold text-brand-text">Review Submitted</p>
-                <p className="text-xs text-brand-muted">
-                  Thank you for supporting our local farmers!
-                </p>
-              </div>
-            ) : (
-              <>
-                <p className="font-semibold text-brand-text mb-1">How was your order?</p>
-                <p className="text-sm text-brand-muted mb-3">
-                  Share your experience with {order.farmName}
-                </p>
-                <Button type="button" size="sm" onClick={() => setReviewOpen(true)}>
-                  Write a Review
-                </Button>
-              </>
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#1B5E20] whitespace-nowrap flex-shrink-0">
+              <span>View Order Details</span>
+              <ChevronDown
+                className={cn(
+                  "w-4 h-4 transition-transform duration-200",
+                  detailsOpen && "rotate-180"
+                )}
+                aria-hidden="true"
+              />
+            </span>
+          </button>
+
+          <AnimatePresence initial={false}>
+            {detailsOpen && (
+              <motion.div
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                className="overflow-hidden border-t border-[#E5ECE7] bg-white"
+              >
+                <div className="p-4 space-y-3 text-xs">
+                  <div className="space-y-2">
+                    {orderItems.map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between gap-2"
+                      >
+                        <span className="text-[#122B1D] font-medium truncate">
+                          {item.productName} × {item.quantity}
+                        </span>
+                        <span className="font-semibold text-[#122B1D] tabular-nums">
+                          ₹{Math.round(Number(item.subtotal))}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="border-t border-dashed border-[#DCE5DF] pt-2.5 flex items-center justify-between text-[#526358]">
+                    <span>Payment Method</span>
+                    <span className="font-semibold text-[#122B1D]">
+                      {order.paymentMethod === "UPI"
+                        ? "UPI • GPay / PhonePe"
+                        : "Cash on Delivery"}
+                    </span>
+                  </div>
+
+                  {/* Secondary Order Actions (Cancel / Report / Review) */}
+                  <div className="pt-2 flex flex-wrap items-center gap-2">
+                    {orderStatus === "REQUESTED" && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="text-red-600 border-red-200 hover:bg-red-50 h-8 text-xs"
+                        onClick={() => setConfirmCancelOpen(true)}
+                      >
+                        Cancel Order
+                      </Button>
+                    )}
+                    {isCompleted && !reviewSubmitted && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="h-8 text-xs bg-[#1B5E20] hover:bg-[#144718]"
+                        onClick={() => setReviewOpen(true)}
+                      >
+                        Write a Review
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="gap-1 h-8 text-xs"
+                      onClick={() => setReportOpen(true)}
+                    >
+                      <Flag className="w-3 h-3" aria-hidden="true" />
+                      Report Issue
+                    </Button>
+                  </div>
+                </div>
+              </motion.div>
             )}
-          </CardContent>
-        </Card>
-      )}
+          </AnimatePresence>
+        </div>
+      </div>
 
       {/* Write Review Dialog */}
       <Dialog open={reviewOpen} onOpenChange={setReviewOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Review {order.farmName}</DialogTitle>
+            <DialogTitle>Review {primaryFarm}</DialogTitle>
             <DialogDescription>
-              Help other buyers know about product freshness, packaging, and fulfillment.
+              Help other buyers know about produce freshness and delivery.
             </DialogDescription>
           </DialogHeader>
-
           <form onSubmit={handleSubmitReview} className="space-y-4 pt-2">
             <div>
-              <span className="block text-sm font-medium text-brand-text mb-2">Rating</span>
-              <div className="flex gap-2" role="radiogroup" aria-label="Star rating">
+              <span className="block text-sm font-medium text-brand-text mb-2">
+                Rating
+              </span>
+              <div
+                className="flex gap-2"
+                role="radiogroup"
+                aria-label="Star rating"
+              >
                 {[1, 2, 3, 4, 5].map((star) => (
                   <button
                     key={star}
@@ -542,27 +891,27 @@ export default function OrderDetailPage() {
                     aria-checked={rating === star}
                     aria-label={`${star} star${star > 1 ? "s" : ""}`}
                     onClick={() => setRating(star)}
-                    className="p-1 text-2xl transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-green rounded"
+                    className="p-1 text-2xl transition-transform hover:scale-110 rounded"
                   >
                     <Star
                       aria-hidden="true"
                       className={`w-7 h-7 ${
-                        star <= rating ? "fill-amber-400 text-amber-400" : "text-gray-300"
+                        star <= rating
+                          ? "fill-amber-400 text-amber-400"
+                          : "text-gray-300"
                       }`}
                     />
                   </button>
                 ))}
               </div>
             </div>
-
             <Textarea
               label="Your Comments"
-              placeholder="Tell others about the produce quality, timely pickup, or taste..."
+              placeholder="Tell others about produce quality and delivery..."
               rows={3}
               value={comment}
               onChange={(e) => setComment(e.target.value)}
             />
-
             <div className="flex justify-end gap-2 pt-2">
               <Button
                 type="button"
@@ -586,7 +935,7 @@ export default function OrderDetailPage() {
           <DialogHeader>
             <DialogTitle>Cancel Order</DialogTitle>
             <DialogDescription>
-              Are you sure you want to cancel this order? Any reserved inventory will be returned to the farmer.
+              Are you sure you want to cancel this order? Reserved inventory will return to the farmer.
             </DialogDescription>
           </DialogHeader>
           <div className="flex justify-end gap-2 pt-4">
@@ -618,18 +967,23 @@ export default function OrderDetailPage() {
           <DialogHeader>
             <DialogTitle>Report an Order Issue</DialogTitle>
             <DialogDescription>
-              Submit a dispute or quality concern for order #{order.id.slice(0, 10).toUpperCase()}.
+              Submit a quality or delivery concern for Order #{shortCode}.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmitReport} className="space-y-4 pt-2">
             <div>
-              <label htmlFor="report-type" className="block text-sm font-medium text-brand-text mb-1.5">
+              <label
+                htmlFor="report-type"
+                className="block text-sm font-medium text-brand-text mb-1.5"
+              >
                 Issue Type
               </label>
               <select
                 id="report-type"
                 value={reportType}
-                onChange={(e) => setReportType(e.target.value as typeof reportType)}
+                onChange={(e) =>
+                  setReportType(e.target.value as typeof reportType)
+                }
                 className="w-full h-10 rounded-lg border border-brand-border bg-white px-3 text-sm text-brand-text"
               >
                 <option value="QUALITY_ISSUE">Quality Issue</option>

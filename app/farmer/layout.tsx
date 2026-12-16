@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   Package,
   Plus,
+  PlusCircle,
   ClipboardList,
   BarChart3,
   Home as HomeIcon,
@@ -14,7 +15,8 @@ import {
   LogOut,
   Layers,
   Inbox,
-  User,
+  Sprout,
+  Wallet,
 } from "lucide-react";
 import { cn, findActiveNavHref, getInitials } from "@/lib/utils";
 import { useAuthStore } from "@/store/authStore";
@@ -41,11 +43,11 @@ const SIDEBAR_LINKS = [
 ];
 
 const MOBILE_NAV: MobileNavItem[] = [
-  { href: "/farmer/dashboard", label: "Home", icon: LayoutDashboard, exact: true },
-  { href: "/farmer/products", label: "My Products", icon: Package },
+  { href: "/farmer/dashboard", label: "Dashboard", icon: LayoutDashboard, exact: true },
+  { href: "/farmer/products", label: "Harvest", icon: Sprout },
+  { href: "/farmer/products/add", label: "+ List", icon: PlusCircle },
   { href: "/farmer/orders", label: "Orders", icon: ClipboardList },
-  { href: "/farmer/stock", label: "Stock", icon: Layers },
-  { href: "/farmer/farm", label: "Profile", icon: User },
+  { href: "/farmer/analytics", label: "Payouts", icon: Wallet },
 ];
 
 export default function FarmerLayout({ children }: { children: React.ReactNode }) {
@@ -57,6 +59,9 @@ export default function FarmerLayout({ children }: { children: React.ReactNode }
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const activeUser = mounted ? user : null;
+  const isFarmerDashboard = pathname === "/farmer/dashboard";
+  const isAddHarvestPage = pathname === "/farmer/products/add";
+  const isShopFirstFarmer = isFarmerDashboard || isAddHarvestPage;
 
   async function handleLogout() {
     try {
@@ -159,30 +164,38 @@ export default function FarmerLayout({ children }: { children: React.ReactNode }
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col h-full min-w-0 overflow-hidden relative">
-        <MobileHeader
-          title={headerTitle}
-          onMenuClick={() => setSidebarOpen(true)}
-          rightAction={
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <LanguageSwitcher variant="pill" compact />
-              <Link
-                href="/farmer/farm"
-                aria-label="View farm profile"
-                className="w-8 h-8 rounded-full bg-brand-light border border-brand-border flex items-center justify-center text-xs font-bold text-brand-green"
-              >
-                {activeUser ? getInitials(activeUser.name) : "F"}
-              </Link>
-            </div>
-          }
-        />
+        {!isShopFirstFarmer && (
+          <MobileHeader
+            title={headerTitle}
+            onMenuClick={() => setSidebarOpen(true)}
+            rightAction={
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <LanguageSwitcher variant="pill" compact />
+                <Link
+                  href="/farmer/farm"
+                  aria-label="View farm profile"
+                  className="w-8 h-8 rounded-full bg-brand-light border border-brand-border flex items-center justify-center text-xs font-bold text-brand-green"
+                >
+                  {activeUser ? getInitials(activeUser.name) : "F"}
+                </Link>
+              </div>
+            }
+          />
+        )}
 
-        <main className="flex-1 overflow-y-auto bg-brand-cream pb-safe lg:pb-8">
+        <main
+          className={cn(
+            "flex-1 overflow-y-auto",
+            isShopFirstFarmer ? "bg-[#F8FAF8]" : "bg-brand-cream",
+            isAddHarvestPage ? "pb-0 lg:pb-8" : "pb-safe lg:pb-8"
+          )}
+        >
           <PageTransition>{children}</PageTransition>
         </main>
       </div>
 
       {/* Persistent App Bottom Nav for Mobile Screens */}
-      <MobileBottomNav items={MOBILE_NAV} />
+      {!isAddHarvestPage && <MobileBottomNav items={MOBILE_NAV} />}
     </div>
   );
 }

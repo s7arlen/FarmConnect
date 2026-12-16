@@ -1,188 +1,286 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { motion, AnimatePresence } from "framer-motion";
-import { Minus, Plus, Trash2, ShoppingCart, ArrowRight, Leaf } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
-import EmptyState from "@/components/shared/EmptyState";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  ArrowRight,
+  Leaf,
+  MapPin,
+  Minus,
+  Plus,
+  ShoppingCart,
+  Sun,
+  Tractor,
+} from "lucide-react";
+import TopographicEmeraldHeader from "@/components/home/TopographicEmeraldHeader";
 import { useCartStore } from "@/store/cartStore";
+import { FARM_CLUSTER_LOCATIONS, useLocationStore } from "@/store/locationStore";
 import { useMounted } from "@/lib/useMounted";
-import { formatCurrency } from "@/lib/utils";
+import { calculateDistance } from "@/lib/utils";
+import { FARM_EASE } from "@/components/motion/MotionPrimitives";
 
-export default function CartPage() {
-  const mounted = useMounted();
-  const { items, removeItem, updateQuantity, getTotalAmount, getItemsByFarmer } =
-    useCartStore();
+const FREE_DELIVERY_THRESHOLD = 120;
+const EXPRESS_DELIVERY_FEE = 25;
 
-  const activeItems = mounted ? items : [];
-  const farmerGroups = mounted ? getItemsByFarmer() : {};
-  const total = mounted ? getTotalAmount() : 0;
-  const DELIVERY_FEE = 0;
+function CartThumbnail({ src, alt }: { src?: string; alt: string }) {
+  const [error, setError] = useState(false);
 
-  if (activeItems.length === 0) {
+  if (!src || error) {
     return (
-      <div className="p-4 md:p-8 max-w-5xl mx-auto">
-        <h1 className="text-2xl font-bold text-brand-text mb-8">Your Cart</h1>
-        <EmptyState
-          icon={<ShoppingCart className="w-8 h-8" />}
-          title="Your cart is empty"
-          description="Browse local produce and add items to your cart."
-          action={{ label: "Explore Produce", href: "/buyer/explore" }}
-        />
+      <div className="w-[68px] h-[68px] rounded-xl bg-[#E8F3EA] text-[#1B5E20] flex items-center justify-center flex-shrink-0">
+        <Leaf className="w-6 h-6" aria-hidden="true" />
       </div>
     );
   }
 
   return (
-    <div className="p-4 md:p-8 max-w-6xl mx-auto">
-      <h1 className="text-2xl font-bold text-brand-text mb-6">
-        Your Cart ({activeItems.length} item{activeItems.length !== 1 ? "s" : ""})
-      </h1>
+    <div className="relative w-[68px] h-[68px] rounded-xl overflow-hidden bg-[#F8FAF8] flex-shrink-0 border border-[#E5ECE7]">
+      <Image
+        src={src}
+        alt={alt}
+        fill
+        sizes="68px"
+        className="object-cover"
+        onError={() => setError(true)}
+      />
+    </div>
+  );
+}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Items */}
-        <div className="lg:col-span-2 space-y-5">
-          {Object.entries(farmerGroups).map(([farmerId, farmerItems]) => {
-            const farmName = farmerItems[0]?.product.farmName || "Farm";
+export default function CartPage() {
+  const mounted = useMounted();
+  const items = useCartStore((s) => s.items);
+  const updateQuantity = useCartStore((s) => s.updateQuantity);
+  const selectedLocation = useLocationStore((s) => s.selectedLocation);
 
-            return (
-              <Card key={farmerId}>
-                <CardContent className="p-5">
-                  <h2 className="font-semibold text-brand-text mb-4 text-sm border-b border-brand-border pb-3">
-                    {farmName}
-                  </h2>
-                  <div className="space-y-4">
-                    <AnimatePresence>
-                      {farmerItems.map((item) => (
-                        <motion.div
-                          key={item.product.id}
-                          initial={{ opacity: 1 }}
-                          exit={{ opacity: 0, height: 0, marginBottom: 0 }}
-                          transition={{ duration: 0.2 }}
-                          className="flex items-center gap-4"
-                        >
-                          <div className="w-16 h-16 rounded-xl overflow-hidden bg-brand-light flex-shrink-0">
-                            {item.product.image ? (
-                              <Image
-                                src={item.product.image}
-                                alt={item.product.name}
-                                width={64}
-                                height={64}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <div className="w-full h-full flex items-center justify-center bg-emerald-50 text-emerald-600">
-                                <Leaf className="w-6 h-6 stroke-[1.8]" aria-hidden="true" />
-                              </div>
-                            )}
-                          </div>
+  const activeItems = mounted ? items : [];
+  const activeLocation = mounted ? selectedLocation : FARM_CLUSTER_LOCATIONS[0];
 
-                          <div className="flex-1 min-w-0">
-                            <p className="font-semibold text-brand-text text-sm truncate">
-                              {item.product.name}
-                            </p>
-                            <p className="text-xs text-brand-muted">
-                              {formatCurrency(item.product.price)} / {item.product.unit}
-                            </p>
+  const subtotal = activeItems.reduce(
+    (sum, item) => sum + item.product.price * item.quantity,
+    0
+  );
+  const freeDeliveryUnlocked = subtotal >= FREE_DELIVERY_THRESHOLD;
+  const deliveryFee =
+    activeItems.length === 0 || freeDeliveryUnlocked ? 0 : EXPRESS_DELIVERY_FEE;
+  const toPay = subtotal + deliveryFee;
+  const amountRemaining = Math.max(0, FREE_DELIVERY_THRESHOLD - subtotal);
 
-                            <div className="flex items-center gap-2 mt-2">
-                              <button
-                                type="button"
-                                onClick={() => updateQuantity(item.product.id, item.quantity - 1)}
-                                aria-label={`Decrease quantity of ${item.product.name}`}
-                                className="w-8 h-8 rounded-lg border border-brand-border flex items-center justify-center hover:bg-brand-light"
-                              >
-                                <Minus className="w-3 h-3" aria-hidden="true" />
-                              </button>
-                              <span className="text-sm font-semibold w-8 text-center text-brand-text">
-                                {item.quantity}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => updateQuantity(item.product.id, item.quantity + 1)}
-                                disabled={item.quantity >= item.product.quantity}
-                                aria-label={`Increase quantity of ${item.product.name}`}
-                                className="w-8 h-8 rounded-lg border border-brand-border flex items-center justify-center hover:bg-brand-light disabled:opacity-40"
-                              >
-                                <Plus className="w-3 h-3" aria-hidden="true" />
-                              </button>
-                              <span className="text-xs text-brand-muted ml-1">
-                                {item.product.unit}
-                              </span>
-                            </div>
-                          </div>
+  return (
+    <div className="w-full max-w-[440px] mx-auto min-h-[calc(100dvh-4rem)] lg:min-h-0 bg-[#F8FAF8] lg:my-6 lg:rounded-[28px] lg:border lg:border-[#E5ECE7] lg:shadow-sm lg:overflow-hidden pb-8">
+      {/* Topographic Deep-Emerald Header */}
+      <TopographicEmeraldHeader
+        title={`My Cart (${activeItems.length})`}
+        backHref="/?guest=1"
+        backLabel="Back to home"
+        subtitleNode={
+          <span className="inline-flex items-center gap-1 bg-white/15 border border-white/25 text-white text-[11px] font-medium rounded-full px-2.5 py-0.5">
+            <MapPin className="w-3 h-3 text-white/90" aria-hidden="true" />
+            <span>
+              {activeLocation.shortName} • {activeLocation.distance}
+            </span>
+          </span>
+        }
+      />
 
-                          <div className="text-right flex-shrink-0">
-                            <p className="font-bold text-brand-text">
-                              {formatCurrency(item.product.price * item.quantity)}
-                            </p>
-                            <button
-                              type="button"
-                              onClick={() => removeItem(item.product.id)}
-                              className="mt-1 p-1 text-brand-muted hover:text-brand-error transition-colors"
-                              aria-label={`Remove ${item.product.name}`}
-                            >
-                              <Trash2 className="w-4 h-4" aria-hidden="true" />
-                            </button>
-                          </div>
-                        </motion.div>
-                      ))}
-                    </AnimatePresence>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
+      {activeItems.length === 0 ? (
+        <div className="px-4 pt-8">
+          <div className="bg-white rounded-2xl border border-[#E5ECE7] p-8 text-center shadow-xs space-y-4">
+            <div className="w-16 h-16 rounded-full bg-[#E8F3EA] text-[#1B5E20] flex items-center justify-center mx-auto">
+              <ShoppingCart className="w-7 h-7" aria-hidden="true" />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-[#122B1D]">
+                Your cart is empty
+              </h2>
+              <p className="text-xs text-[#526358] mt-1 leading-relaxed">
+                Add fresh morning harvests from local farms near{" "}
+                {activeLocation.shortName}.
+              </p>
+            </div>
+            <Link
+              href="/buyer/explore"
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-[#1B5E20] hover:bg-[#144718] text-white text-sm font-semibold px-6 py-3 transition-colors"
+            >
+              <span>Explore Produce</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </Link>
+          </div>
         </div>
+      ) : (
+        <div className="px-4 pt-4 space-y-3.5">
+          {/* Express Dawn Delivery Unlock Banner */}
+          <div
+            role="status"
+            className="rounded-xl bg-[#FEF9EC] border border-[#F59E0B] px-3.5 py-2.5 flex items-center gap-2.5"
+          >
+            <Sun
+              className="w-4 h-4 text-[#F59E0B] flex-shrink-0"
+              aria-hidden="true"
+            />
+            <p className="text-xs font-medium text-[#122B1D] leading-snug">
+              {freeDeliveryUnlocked ? (
+                <>
+                  <strong className="font-bold">
+                    Express Dawn Delivery Unlocked
+                  </strong>{" "}
+                  • Free on orders above ₹{FREE_DELIVERY_THRESHOLD}
+                </>
+              ) : (
+                <>
+                  Add <strong className="font-bold">₹{amountRemaining}</strong>{" "}
+                  more to unlock Free Express Dawn Delivery (₹
+                  {EXPRESS_DELIVERY_FEE} below ₹{FREE_DELIVERY_THRESHOLD})
+                </>
+              )}
+            </p>
+          </div>
 
-        {/* Order Summary */}
-        <div>
-          <Card className="sticky top-4">
-            <CardContent className="p-5">
-              <h2 className="font-semibold text-brand-text mb-4 text-base">Order Summary</h2>
-              <div className="space-y-3 text-sm">
-                <div className="flex justify-between text-brand-muted">
-                  <span>Subtotal</span>
-                  <span className="font-medium text-brand-text">{formatCurrency(total)}</span>
-                </div>
-                <div className="flex justify-between text-brand-muted">
-                  <span>Delivery</span>
-                  <span className="text-brand-green font-medium">
-                    {DELIVERY_FEE === 0 ? "Pickup / To be agreed" : formatCurrency(DELIVERY_FEE)}
-                  </span>
-                </div>
-                <Separator />
-                <div className="flex justify-between font-bold text-brand-text text-base">
-                  <span>Total</span>
-                  <span>{formatCurrency(total)}</span>
-                </div>
+          {/* Cart Item Cards */}
+          <div className="space-y-3">
+            <AnimatePresence initial={false}>
+              {activeItems.map((item) => {
+                const { product, quantity } = item;
+                const packLabel =
+                  product.packSize ||
+                  (product.unit ? `1 ${product.unit}` : "1 kg");
+                const distanceKm =
+                  mounted &&
+                  typeof product.farmerLat === "number" &&
+                  typeof product.farmerLng === "number"
+                    ? calculateDistance(
+                        activeLocation.latitude,
+                        activeLocation.longitude,
+                        product.farmerLat,
+                        product.farmerLng
+                      )
+                    : product.distanceKm ?? 1.2;
+                const farmLabel =
+                  product.farmName || product.farmerName || "Local Farm";
+                const lineTotal = Math.round(product.price * quantity);
+
+                return (
+                  <motion.div
+                    key={product.id}
+                    layout
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.96, height: 0 }}
+                    transition={{ duration: 0.2, ease: FARM_EASE }}
+                    className="bg-white rounded-2xl border border-[#E5ECE7] p-3.5 flex items-center gap-3.5 shadow-[0_1px_2px_rgba(16,24,40,0.03)]"
+                  >
+                    <CartThumbnail src={product.image} alt={product.name} />
+
+                    <div className="flex-1 min-w-0">
+                      <Link
+                        href={`/buyer/products/${product.id}`}
+                        className="block text-[14px] font-bold text-[#122B1D] leading-snug line-clamp-1 hover:text-[#1B5E20] transition-colors"
+                      >
+                        {product.name} ({packLabel})
+                      </Link>
+
+                      <span className="mt-1 inline-flex items-center gap-1 bg-[#E8F3EA] text-[#1B5E20] text-[11px] font-medium px-2 py-0.5 rounded-md max-w-full truncate">
+                        <Tractor
+                          className="w-3 h-3 flex-shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">
+                          {distanceKm.toFixed(1)} km • {farmLabel}
+                        </span>
+                      </span>
+
+                      <p className="mt-1.5 text-[15px] font-bold text-[#122B1D]">
+                        ₹{lineTotal}
+                      </p>
+                    </div>
+
+                    {/* Interactive Pill Quantity Stepper */}
+                    <div className="bg-[#388E3C] text-white rounded-full h-8 px-2.5 inline-flex items-center gap-2.5 text-sm font-semibold flex-shrink-0 shadow-xs">
+                      <button
+                        type="button"
+                        onClick={() => updateQuantity(product.id, quantity - 1)}
+                        aria-label={`Decrease quantity of ${product.name}`}
+                        className="w-4 h-full flex items-center justify-center hover:opacity-80 cursor-pointer"
+                      >
+                        <Minus className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+                      </button>
+                      <span
+                        aria-live="polite"
+                        className="min-w-[12px] text-center tabular-nums text-[13px] font-bold"
+                      >
+                        {quantity}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={quantity >= product.quantity}
+                        onClick={() => updateQuantity(product.id, quantity + 1)}
+                        aria-label={`Increase quantity of ${product.name}`}
+                        className="w-4 h-full flex items-center justify-center hover:opacity-80 disabled:opacity-40 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
+          </div>
+
+          {/* Bill Summary Card */}
+          <section
+            aria-label="Bill Summary"
+            className="bg-white rounded-2xl border border-[#E5ECE7] p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)]"
+          >
+            <h2 className="text-[15px] font-bold text-[#122B1D] mb-3">
+              Bill Summary
+            </h2>
+            <div className="space-y-2 text-sm">
+              <div className="flex items-center justify-between text-[#526358]">
+                <span>Item Total</span>
+                <span className="font-semibold text-[#122B1D] tabular-nums">
+                  ₹{Math.round(subtotal)}
+                </span>
               </div>
+              <div className="flex items-center justify-between text-[#526358]">
+                <span>Express Dawn Delivery</span>
+                <span
+                  className={
+                    deliveryFee === 0
+                      ? "font-bold text-[#1B5E20]"
+                      : "font-semibold text-[#122B1D] tabular-nums"
+                  }
+                >
+                  {deliveryFee === 0 ? "FREE" : `₹${deliveryFee}`}
+                </span>
+              </div>
+            </div>
 
-              <Link
-                href="/buyer/checkout"
-                className={buttonVariants({ size: "lg", className: "w-full gap-2 mt-5" })}
-              >
-                Continue to Checkout
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </Link>
+            <div className="border-t border-dashed border-[#DCE5DF] my-3" />
 
-              <Link
-                href="/buyer/explore"
-                className={buttonVariants({
-                  variant: "ghost",
-                  className: "w-full text-sm text-brand-muted mt-3",
-                })}
-              >
-                Continue Shopping
-              </Link>
-            </CardContent>
-          </Card>
+            <div className="flex items-center justify-between">
+              <span className="text-[15px] font-bold text-[#122B1D]">
+                To Pay
+              </span>
+              <span className="text-base font-bold text-[#1B5E20] tabular-nums">
+                ₹{Math.round(toPay)}
+              </span>
+            </div>
+          </section>
+
+          {/* Proceed to Checkout Pill CTA */}
+          <div className="pt-1">
+            <Link
+              href="/buyer/checkout"
+              className="w-full rounded-full bg-[#1B5E20] hover:bg-[#144718] active:scale-[0.99] text-white font-semibold text-[15px] py-4 flex items-center justify-center gap-2 shadow-sm transition-all"
+            >
+              <span>Proceed to Checkout • ₹{Math.round(toPay)}</span>
+              <ArrowRight className="w-4 h-4 stroke-[2.2]" aria-hidden="true" />
+            </Link>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

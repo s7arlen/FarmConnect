@@ -1,37 +1,75 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Card, CardContent } from "@/components/ui/card";
-import ImageUploader from "@/components/ui/ImageUploader";
+  Apple,
+  ArrowRight,
+  Check,
+  Clock,
+  Flame,
+  Leaf,
+  Loader2,
+  Plus,
+  Sprout,
+  Sun,
+  Tractor,
+  Wheat,
+} from "lucide-react";
+import TopographicEmeraldHeader from "@/components/home/TopographicEmeraldHeader";
 import { productSchema, type ProductInput } from "@/lib/validations";
-import { PRODUCT_CATEGORIES } from "@/data/categories";
+import { cn, validateImageFile } from "@/lib/utils";
 import { toast } from "sonner";
 
-const UNITS = ["kg", "g", "piece", "dozen", "bundle", "litre", "packet"] as const;
-const STATUSES = [
-  { value: "AVAILABLE", label: "Available" },
-  { value: "LIMITED", label: "Limited Stock" },
-  { value: "UNAVAILABLE", label: "Unavailable" },
+const HARVEST_CATEGORIES = [
+  {
+    id: "vegetables",
+    label: "Vegetables",
+    icon: Leaf,
+    defaultPhoto:
+      "https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=600&q=80",
+  },
+  {
+    id: "fruits",
+    label: "Fruits",
+    icon: Apple,
+    defaultPhoto:
+      "https://images.unsplash.com/photo-1603833665858-e61d17a86224?w=600&q=80",
+  },
+  {
+    id: "grains",
+    label: "Grains",
+    icon: Wheat,
+    defaultPhoto:
+      "https://images.unsplash.com/photo-1586201375761-83865001e31c?w=600&q=80",
+  },
+  {
+    id: "herbs",
+    label: "Spices",
+    icon: Flame,
+    defaultPhoto:
+      "https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=600&q=80",
+  },
 ] as const;
+
+const HARVEST_TIMESTAMPS = [
+  { id: "dawn", label: "Picked Today • 6:00 AM", dawnVerified: true },
+  { id: "afternoon", label: "Picked Today • 2:30 PM", dawnVerified: false },
+] as const;
+
+const UNITS = ["kg", "g", "dozen", "bundle", "piece", "litre", "packet"] as const;
 
 export default function AddProductPage() {
   const router = useRouter();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const [loading, setLoading] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [customPhotoUsed, setCustomPhotoUsed] = useState(false);
+  const [timestampIdx, setTimestampIdx] = useState(0);
 
   const {
     register,
@@ -41,12 +79,88 @@ export default function AddProductPage() {
     formState: { errors },
   } = useForm<ProductInput>({
     resolver: zodResolver(productSchema),
-    defaultValues: { unit: "kg", status: "AVAILABLE" },
+    defaultValues: {
+      name: "Fresh Red Tomatoes",
+      category: "vegetables",
+      description: "Picked fresh at dawn and packed directly at the farm.",
+      price: 42,
+      quantity: 25,
+      unit: "kg",
+      image: HARVEST_CATEGORIES[0].defaultPhoto,
+      harvestDate: new Date().toISOString(),
+      status: "AVAILABLE",
+    },
   });
 
-  const unit = watch("unit");
-  const status = watch("status");
-  const category = watch("category");
+  const selectedCategory = watch("category");
+  const selectedUnit = watch("unit");
+  const previewImage = watch("image");
+  const watchedPrice = Number(watch("price"));
+  const watchedQuantity = Number(watch("quantity"));
+
+  const estimatedTotal =
+    Number.isFinite(watchedPrice) &&
+    Number.isFinite(watchedQuantity) &&
+    watchedPrice > 0 &&
+    watchedQuantity > 0
+      ? Math.round(watchedPrice * watchedQuantity)
+      : 0;
+
+  const activeCategoryObj =
+    HARVEST_CATEGORIES.find((c) => c.id === selectedCategory) ||
+    HARVEST_CATEGORIES[0];
+  const ActiveCategoryIcon = activeCategoryObj.icon || Sprout;
+  const currentTimestamp = HARVEST_TIMESTAMPS[timestampIdx];
+
+  function handleSelectCategory(catId: (typeof HARVEST_CATEGORIES)[number]["id"]) {
+    setValue("category", catId, { shouldValidate: true });
+    if (!customPhotoUsed) {
+      const cat = HARVEST_CATEGORIES.find((c) => c.id === catId);
+      if (cat) setValue("image", cat.defaultPhoto, { shouldValidate: true });
+    }
+  }
+
+  async function handlePhotoSelected(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const validation = validateImageFile(file);
+    if (!validation.valid) {
+      toast.error(validation.error || "Please choose a valid image file");
+      return;
+    }
+
+    setUploadingPhoto(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("folder", "farmconnect/products");
+
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (res.ok && data.success && data.url) {
+        setValue("image", data.url, { shouldValidate: true });
+        setCustomPhotoUsed(true);
+        toast.success("Harvest photo uploaded");
+      } else {
+        const localPreview = URL.createObjectURL(file);
+        setValue("image", localPreview, { shouldValidate: true });
+        setCustomPhotoUsed(true);
+        toast.success("Photo attached locally");
+      }
+    } catch {
+      const localPreview = URL.createObjectURL(file);
+      setValue("image", localPreview, { shouldValidate: true });
+      setCustomPhotoUsed(true);
+      toast.success("Photo attached locally");
+    } finally {
+      setUploadingPhoto(false);
+    }
+  }
 
   async function onSubmit(data: ProductInput) {
     setLoading(true);
@@ -54,190 +168,320 @@ export default function AddProductPage() {
       const response = await fetch("/api/products", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+        body: JSON.stringify({
+          ...data,
+          harvestDate: new Date().toISOString(),
+          status: "AVAILABLE",
+        }),
       });
 
       if (response.ok) {
-        toast.success("Product added successfully!");
-        router.push("/farmer/products");
+        toast.success("Harvest published to marketplace!");
+        router.push("/farmer/dashboard");
       } else {
         const err = await response.json().catch(() => ({}));
-        toast.error(err.error || "Failed to add product");
+        toast.error(err.error || "Failed to publish harvest");
       }
     } catch {
-      toast.error("Network error while adding product. Please try again.");
+      toast.error("Network error while publishing harvest. Please try again.");
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="p-4 md:p-8 max-w-2xl mx-auto">
-      <Link
-        href="/farmer/products"
-        className="inline-flex items-center gap-1.5 text-sm text-brand-muted hover:text-brand-green mb-6"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        Back to Products
-      </Link>
+    <div className="w-full max-w-[440px] mx-auto min-h-dvh lg:min-h-0 bg-[#F8FAF8] lg:my-6 lg:rounded-[28px] lg:border lg:border-[#E5ECE7] lg:shadow-sm lg:overflow-hidden pb-8">
+      {/* Topographic Deep-Emerald Header */}
+      <TopographicEmeraldHeader
+        title="List New Harvest"
+        backHref="/farmer/dashboard"
+        backLabel="Back to Farmer Dashboard"
+        centered
+      />
 
-      <h1 className="text-2xl font-bold text-brand-text mb-6">Add New Product</h1>
+      <form onSubmit={handleSubmit(onSubmit)} className="pt-4 space-y-4" noValidate>
+        {/* 1. Harvest Photos Card */}
+        <section
+          aria-label="Harvest Photos"
+          className="mx-4 bg-white rounded-2xl border border-[#E5ECE7] p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)]"
+        >
+          <span className="block text-[11px] font-bold uppercase tracking-wider text-[#526358] mb-3">
+            Harvest Photos
+          </span>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-        {/* Image Upload */}
-        <Card className="rounded-2xl border-brand-border shadow-sm">
-          <CardContent className="p-5">
-            <ImageUploader
-              label="Product Image"
-              value={watch("image")}
-              onChange={(url) => setValue("image", url, { shouldValidate: true })}
-              folder="farmconnect/products"
-              aspectRatio="video"
-            />
-          </CardContent>
-        </Card>
-
-        {/* Basic Info */}
-        <Card>
-          <CardContent className="p-5 space-y-4">
-            <h2 className="font-semibold text-brand-text text-sm">Basic Information</h2>
-
-            <Input
-              label="Product name *"
-              placeholder="e.g. Fresh Tomatoes"
-              error={errors.name?.message}
-              {...register("name")}
-            />
-
-            <div>
-              <label htmlFor="add-product-category" className="block text-sm font-medium text-brand-text mb-1.5">
-                Category *
-              </label>
-              <Select
-                value={category}
-                onValueChange={(v) => setValue("category", v, { shouldValidate: true })}
+          <div className="flex items-center gap-3 flex-wrap">
+            {/* Uploaded/Default Photo Preview with Checkmark */}
+            <div className="relative w-[76px] h-[76px] rounded-xl overflow-hidden bg-[#F8FAF8] border border-[#E5ECE7] flex-shrink-0">
+              {previewImage ? (
+                <Image
+                  src={previewImage}
+                  alt="Harvest preview"
+                  fill
+                  sizes="76px"
+                  className="object-cover"
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-[#1B5E20]">
+                  <Leaf className="w-6 h-6" aria-hidden="true" />
+                </div>
+              )}
+              <span
+                aria-hidden="true"
+                className="absolute bottom-1.5 right-1.5 w-5 h-5 rounded-full bg-[#1B5E20] text-white flex items-center justify-center ring-2 ring-white shadow-xs"
               >
-                <SelectTrigger
-                  id="add-product-category"
-                  className={errors.category ? "border-brand-error" : ""}
+                <Check className="w-3 h-3 stroke-[3]" />
+              </span>
+            </div>
+
+            {/* + Add Photo Dashed Tile */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handlePhotoSelected}
+              className="sr-only"
+              aria-label="Upload harvest photo"
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploadingPhoto}
+              className="w-[76px] h-[76px] rounded-xl border-2 border-dashed border-[#1B5E20] bg-[#F3F9F4] hover:bg-[#E8F3EA] text-[#1B5E20] flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer flex-shrink-0"
+            >
+              {uploadingPhoto ? (
+                <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Plus className="w-5 h-5 stroke-[2.2]" aria-hidden="true" />
+              )}
+              <span>Add Photo</span>
+            </button>
+
+            {/* Dawn Pick Verified Gold Pill */}
+            {currentTimestamp.dawnVerified && (
+              <span className="ml-auto rounded-full bg-[#FDE68A]/80 text-[#78350F] text-[11px] font-semibold px-3 py-1.5 inline-flex items-center gap-1 flex-shrink-0">
+                <Sun className="w-3.5 h-3.5 text-[#D97706]" aria-hidden="true" />
+                <span>Dawn Pick Verified</span>
+              </span>
+            )}
+          </div>
+        </section>
+
+        {/* 2. Category Selector */}
+        <section aria-label="Category" className="px-4">
+          <span
+            id="harvest-category-label"
+            className="block text-[11px] font-bold uppercase tracking-wider text-[#526358] mb-2.5"
+          >
+            Category
+          </span>
+          <div
+            role="radiogroup"
+            aria-labelledby="harvest-category-label"
+            className="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-0.5"
+          >
+            {HARVEST_CATEGORIES.map((cat) => {
+              const Icon = cat.icon;
+              const isSelected = selectedCategory === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  onClick={() => handleSelectCategory(cat.id)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap border transition-all flex-shrink-0 cursor-pointer",
+                    isSelected
+                      ? "bg-[#1B5E20] text-white border-[#1B5E20] shadow-xs"
+                      : "bg-white text-[#122B1D] border-[#DCE5DF] hover:border-[#1B5E20]/40"
+                  )}
                 >
-                  <SelectValue placeholder="Select a category" />
-                </SelectTrigger>
-                <SelectContent>
-                  {PRODUCT_CATEGORIES.map((cat) => (
-                    <SelectItem key={cat.id} value={cat.id}>
-                      {cat.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {errors.category && (
-                <p className="text-xs text-brand-error mt-1">{errors.category.message}</p>
+                  <Icon
+                    className={cn(
+                      "w-3.5 h-3.5 flex-shrink-0",
+                      isSelected ? "text-[#86EFAC]" : "text-[#1B5E20]"
+                    )}
+                    aria-hidden="true"
+                  />
+                  <span>{cat.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* 3. Produce Details Form Card */}
+        <section
+          aria-label="Produce Details"
+          className="mx-4 bg-white rounded-2xl border border-[#E5ECE7] p-4 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)]"
+        >
+          {/* Produce Name */}
+          <div>
+            <label
+              htmlFor="harvest-name"
+              className="block text-xs font-semibold text-[#526358] mb-1.5"
+            >
+              Produce Name
+            </label>
+            <div className="relative">
+              <span className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-[#1B5E20]">
+                <ActiveCategoryIcon className="w-4 h-4" aria-hidden="true" />
+              </span>
+              <input
+                id="harvest-name"
+                type="text"
+                placeholder="e.g. Fresh Red Tomatoes"
+                aria-invalid={!!errors.name}
+                {...register("name")}
+                className={cn(
+                  "w-full h-12 pl-10 pr-4 rounded-full bg-white border text-sm font-medium text-[#122B1D] placeholder:text-[#7D8C83] focus:outline-none focus:border-[#1B5E20] focus:ring-1 focus:ring-[#1B5E20] transition-colors",
+                  errors.name ? "border-red-500" : "border-[#DCE5DF]"
+                )}
+              />
+            </div>
+            {errors.name && (
+              <p className="text-xs text-red-600 mt-1 px-2 font-medium">
+                {errors.name.message}
+              </p>
+            )}
+          </div>
+
+          {/* Price & Available Stock 2-Col Row */}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label
+                htmlFor="harvest-price"
+                className="block text-xs font-semibold text-[#526358] mb-1.5"
+              >
+                Price (₹ / {selectedUnit})
+              </label>
+              <div className="relative">
+                <span className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-sm font-semibold text-[#122B1D]">
+                  ₹
+                </span>
+                <input
+                  id="harvest-price"
+                  type="number"
+                  min={1}
+                  step="1"
+                  aria-invalid={!!errors.price}
+                  {...register("price", { valueAsNumber: true })}
+                  className={cn(
+                    "w-full h-12 pl-8 pr-4 rounded-full bg-white border text-sm font-semibold text-[#122B1D] focus:outline-none focus:border-[#1B5E20] focus:ring-1 focus:ring-[#1B5E20] transition-colors tabular-nums",
+                    errors.price ? "border-red-500" : "border-[#DCE5DF]"
+                  )}
+                />
+              </div>
+              {errors.price && (
+                <p className="text-[11px] text-red-600 mt-1 px-2 font-medium">
+                  {errors.price.message}
+                </p>
               )}
             </div>
 
-            <Textarea
-              label="Description"
-              placeholder="Describe your product — freshness, farming method, etc."
-              rows={3}
-              error={errors.description?.message}
-              {...register("description")}
-            />
-          </CardContent>
-        </Card>
-
-        {/* Pricing & Stock */}
-        <Card>
-          <CardContent className="p-5 space-y-4">
-            <h2 className="font-semibold text-brand-text text-sm">Pricing & Stock</h2>
-
-            <div className="grid grid-cols-2 gap-3">
-              <Input
-                label="Price (₹) *"
-                type="number"
-                min="1"
-                step="0.01"
-                placeholder="35"
-                error={errors.price?.message}
-                {...register("price", { valueAsNumber: true })}
-              />
-              <div>
-                <label htmlFor="add-product-unit" className="block text-sm font-medium text-brand-text mb-1.5">
-                  Unit *
-                </label>
-                <Select
-                  value={unit}
-                  onValueChange={(v) => setValue("unit", v as typeof unit, { shouldValidate: true })}
+            <div>
+              <label
+                htmlFor="harvest-stock"
+                className="block text-xs font-semibold text-[#526358] mb-1.5"
+              >
+                Available Stock
+              </label>
+              <div className="relative">
+                <input
+                  id="harvest-stock"
+                  type="number"
+                  min={1}
+                  step="1"
+                  aria-invalid={!!errors.quantity}
+                  {...register("quantity", { valueAsNumber: true })}
+                  className={cn(
+                    "w-full h-12 pl-4 pr-14 rounded-full bg-white border text-sm font-semibold text-[#122B1D] focus:outline-none focus:border-[#1B5E20] focus:ring-1 focus:ring-[#1B5E20] transition-colors tabular-nums",
+                    errors.quantity ? "border-red-500" : "border-[#DCE5DF]"
+                  )}
+                />
+                <select
+                  aria-label="Stock unit"
+                  {...register("unit")}
+                  className="absolute inset-y-0 right-2.5 my-auto h-8 bg-transparent text-xs font-medium text-[#526358] focus:outline-none cursor-pointer"
                 >
-                  <SelectTrigger id="add-product-unit">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {UNITS.map((u) => (
-                      <SelectItem key={u} value={u}>
-                        {u}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {errors.unit && (
-                  <p className="text-xs text-brand-error mt-1">{errors.unit.message}</p>
-                )}
+                  {UNITS.map((u) => (
+                    <option key={u} value={u}>
+                      {u}
+                    </option>
+                  ))}
+                </select>
               </div>
+              {errors.quantity && (
+                <p className="text-[11px] text-red-600 mt-1 px-2 font-medium">
+                  {errors.quantity.message}
+                </p>
+              )}
             </div>
+          </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <Input
-                label="Available quantity *"
-                type="number"
-                min="1"
-                placeholder="50"
-                error={errors.quantity?.message}
-                {...register("quantity", { valueAsNumber: true })}
-              />
-              <div>
-                <label htmlFor="add-product-status" className="block text-sm font-medium text-brand-text mb-1.5">
-                  Availability
-                </label>
-                <Select
-                  value={status}
-                  onValueChange={(v) =>
-                    setValue("status", v as typeof status, { shouldValidate: true })
-                  }
-                >
-                  <SelectTrigger id="add-product-status">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {STATUSES.map((s) => (
-                      <SelectItem key={s.value} value={s.value}>
-                        {s.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {errors.status && (
-                  <p className="text-xs text-brand-error mt-1">{errors.status.message}</p>
-                )}
-              </div>
-            </div>
+          {/* Harvest Timestamp */}
+          <div>
+            <span className="block text-xs font-semibold text-[#526358] mb-1.5">
+              Harvest Timestamp
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                setTimestampIdx((idx) => (idx + 1) % HARVEST_TIMESTAMPS.length)
+              }
+              className="w-full rounded-2xl border-2 border-[#1B5E20] bg-[#E8F3EA]/70 px-4 py-3 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-2 text-sm font-bold text-[#122B1D]">
+                <Clock className="w-4 h-4 text-[#526358]" aria-hidden="true" />
+                <span>{currentTimestamp.label}</span>
+              </span>
+              <span
+                aria-hidden="true"
+                className="w-5 h-5 rounded-full bg-[#1B5E20] text-white flex items-center justify-center flex-shrink-0"
+              >
+                <Check className="w-3 h-3 stroke-[3]" />
+              </span>
+            </button>
+          </div>
+        </section>
 
-            <Input
-              label="Harvest date"
-              type="date"
-              error={errors.harvestDate?.message}
-              {...register("harvestDate")}
-            />
-          </CardContent>
-        </Card>
+        {/* 4. Dynamic Zero-Commission Strip */}
+        <div
+          role="status"
+          className="mx-4 rounded-xl bg-[#E8F3EA] border border-[#CDE3D1] px-4 py-3 flex items-center gap-2.5 text-sm text-[#122B1D]"
+        >
+          <Tractor
+            className="w-4 h-4 text-[#1B5E20] flex-shrink-0"
+            aria-hidden="true"
+          />
+          <span>
+            You keep{" "}
+            <strong className="font-bold text-[#122B1D] tabular-nums">
+              100% of ₹{estimatedTotal.toLocaleString("en-IN")}
+            </strong>{" "}
+            • Zero commission
+          </span>
+        </div>
 
-        <div className="flex gap-3">
-          <Button type="submit" className="flex-1" loading={loading}>
-            Add Product
-          </Button>
-          <Link href="/farmer/products" className={buttonVariants({ variant: "outline" })}>
-            Cancel
-          </Link>
+        {/* 5. Publish CTA */}
+        <div className="px-4 pt-1">
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full rounded-full bg-[#1B5E20] hover:bg-[#144718] active:scale-[0.99] text-white font-semibold text-[15px] py-4 shadow-sm flex items-center justify-center gap-2 transition-all disabled:opacity-60 disabled:pointer-events-none cursor-pointer"
+          >
+            {loading ? (
+              <>
+                <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
+                <span>Publishing Harvest...</span>
+              </>
+            ) : (
+              <>
+                <span>Publish Harvest to Marketplace</span>
+                <ArrowRight className="w-4 h-4 stroke-[2.2]" aria-hidden="true" />
+              </>
+            )}
+          </button>
         </div>
       </form>
     </div>

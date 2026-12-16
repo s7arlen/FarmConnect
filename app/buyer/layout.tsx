@@ -57,6 +57,12 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
 
   const activeUser = mounted ? user : null;
   const activeCartCount = mounted ? cartCount : 0;
+  const isCartPage = pathname === "/buyer/cart";
+  const isCheckoutPage = pathname === "/buyer/checkout";
+  const isOrderTrackingPage =
+    pathname.startsWith("/buyer/orders/") && pathname !== "/buyer/orders";
+  const isShopFirstFlow = isCartPage || isCheckoutPage || isOrderTrackingPage;
+  const hideMobileBottomNav = isCheckoutPage || isOrderTrackingPage;
 
   async function handleLogout() {
     try {
@@ -72,7 +78,14 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
   const mobileNavItems: MobileNavItem[] = [
     { href: activeUser ? "/buyer/dashboard" : "/?guest=1", label: "Home", icon: Home, exact: true },
     { href: "/buyer/explore", label: "Explore", icon: Search },
-    { href: "/buyer/cart", label: "Cart", icon: ShoppingCart, badge: activeCartCount },
+    {
+      href: "/buyer/cart",
+      label: "Cart",
+      icon: ShoppingCart,
+      badge: activeCartCount,
+      badgeClassName: isCartPage ? "bg-[#F59E0B] text-white" : undefined,
+      showZeroBadge: isCartPage,
+    },
     {
       href: activeUser ? "/buyer/orders" : "/login?from=%2Fbuyer%2Forders",
       label: "Orders",
@@ -230,35 +243,43 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col h-full min-w-0 overflow-hidden relative">
-        <MobileHeader
-          title={headerTitle}
-          onMenuClick={() => setSidebarOpen(true)}
-          rightAction={
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <LanguageSwitcher variant="pill" compact />
-              <Link
-                href="/buyer/cart"
-                className="relative p-2 rounded-full hover:bg-brand-light text-brand-dark transition-colors"
-                aria-label="View shopping cart"
-              >
-                <ShoppingCart className="w-5 h-5" aria-hidden="true" />
-                {activeCartCount > 0 && (
-                  <span className="absolute top-0.5 right-0.5 min-w-[17px] h-[17px] bg-brand-green text-white text-[10px] font-bold rounded-full flex items-center justify-center px-0.5 ring-2 ring-white">
-                    {activeCartCount}
-                  </span>
-                )}
-              </Link>
-            </div>
-          }
-        />
+        {!isShopFirstFlow && (
+          <MobileHeader
+            title={headerTitle}
+            onMenuClick={() => setSidebarOpen(true)}
+            rightAction={
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <LanguageSwitcher variant="pill" compact />
+                <Link
+                  href="/buyer/cart"
+                  className="relative p-2 rounded-full hover:bg-brand-light text-brand-dark transition-colors"
+                  aria-label="View shopping cart"
+                >
+                  <ShoppingCart className="w-5 h-5" aria-hidden="true" />
+                  {activeCartCount > 0 && (
+                    <span className="absolute top-0.5 right-0.5 min-w-[17px] h-[17px] bg-brand-green text-white text-[10px] font-bold rounded-full flex items-center justify-center px-0.5 ring-2 ring-white">
+                      {activeCartCount}
+                    </span>
+                  )}
+                </Link>
+              </div>
+            }
+          />
+        )}
 
-        <main className="flex-1 overflow-y-auto bg-brand-cream pb-safe lg:pb-8">
+        <main
+          className={cn(
+            "flex-1 overflow-y-auto",
+            isShopFirstFlow ? "bg-[#F8FAF8]" : "bg-brand-cream",
+            hideMobileBottomNav ? "pb-0 lg:pb-8" : "pb-safe lg:pb-8"
+          )}
+        >
           <PageTransition>{children}</PageTransition>
         </main>
       </div>
 
       {/* App-Like Mobile Bottom Navigation Bar (< 1024px) */}
-      <MobileBottomNav items={mobileNavItems} />
+      {!hideMobileBottomNav && <MobileBottomNav items={mobileNavItems} />}
     </div>
   );
 }

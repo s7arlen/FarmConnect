@@ -12,6 +12,7 @@ export interface MobileNavItem {
   label: string;
   icon: LucideIcon;
   badge?: number | string;
+  badgeClassName?: string;
   showZeroBadge?: boolean;
   exact?: boolean;
 }
@@ -75,7 +76,10 @@ export default function MobileBottomNav({ items }: MobileBottomNavProps) {
                     initial={{ scale: 0.7 }}
                     animate={{ scale: 1 }}
                     transition={{ type: "spring", stiffness: 500, damping: 22 }}
-                    className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-[#388E3C] text-white text-[10px] font-bold rounded-full flex items-center justify-center ring-2 ring-white"
+                    className={cn(
+                      "absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 text-white text-[10px] font-bold rounded-full flex items-center justify-center ring-2 ring-white",
+                      item.badgeClassName || "bg-[#388E3C]"
+                    )}
                   >
                     {item.badge}
                   </motion.span>
