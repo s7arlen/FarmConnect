@@ -36,44 +36,45 @@ import { useAuthStore } from "@/store/authStore";
 import { useLocationStore } from "@/store/locationStore";
 import { useCartStore } from "@/store/cartStore";
 import { useWishlistStore } from "@/store/wishlistStore";
+import { useTranslation, translateOrderStatus } from "@/store/languageStore";
 import { useMounted } from "@/lib/useMounted";
 import { DEMO_PRODUCTS, DEMO_FARMERS } from "@/data/demo";
-import { cn, getOrderStatusLabel } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import type { Product } from "@/types/product";
 import type { Farmer } from "@/types/farmer";
 import type { Order } from "@/types/order";
 
 const CATEGORY_SHORTCUTS = [
   {
-    name: "Vegetables",
+    labelKey: "vegetables" as const,
     Icon: Salad,
     slug: "vegetables",
     cardClass: "bg-[#E8F3EA] border-[#D4E7D8]",
     iconClass: "text-[#1B5E20]",
   },
   {
-    name: "Fruits",
+    labelKey: "fruits" as const,
     Icon: Apple,
     slug: "fruits",
     cardClass: "bg-[#FDF2F2] border-[#FADBD8]",
     iconClass: "text-[#DC2626]",
   },
   {
-    name: "Grains",
+    labelKey: "grainsShort" as const,
     Icon: Wheat,
     slug: "grains",
     cardClass: "bg-[#FEF9EC] border-[#FDE68A]",
     iconClass: "text-[#B45309]",
   },
   {
-    name: "Leafy Greens",
+    labelKey: "leafy" as const,
     Icon: Leaf,
     slug: "leafy",
     cardClass: "bg-[#E8F5EE] border-[#CBEAD7]",
     iconClass: "text-[#15803D]",
   },
   {
-    name: "Dairy",
+    labelKey: "dairyShort" as const,
     Icon: Milk,
     slug: "dairy",
     cardClass: "bg-[#F0F7FF] border-[#D6E8FF]",
@@ -84,6 +85,7 @@ const CATEGORY_SHORTCUTS = [
 export default function BuyerDashboardPage() {
   const router = useRouter();
   const mounted = useMounted();
+  const { t } = useTranslation();
   const user = useAuthStore((s) => s.user);
   const selectedLocation = useLocationStore((s) => s.selectedLocation);
   const cartItems = useCartStore((s) => s.items);
@@ -158,11 +160,11 @@ export default function BuyerDashboardPage() {
   }, []);
 
   const activeUser = mounted ? user : null;
-  const displayName = activeUser?.name?.trim() || "Friend";
+  const displayName = activeUser?.name?.trim() || t("friend");
   const greeting = (() => {
-    if (!mounted) return "Good morning";
+    if (!mounted) return t("goodMorning");
     const hour = new Date().getHours();
-    return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+    return hour < 12 ? t("goodMorning") : hour < 17 ? t("goodAfternoon") : t("goodEvening");
   })();
   const locationLabel = mounted ? selectedLocation.name : "Bantwal, Dakshina Kannada";
   const cartCount = mounted
@@ -305,7 +307,7 @@ export default function BuyerDashboardPage() {
             >
               <MapPin className="w-3.5 h-3.5 text-white/95 flex-shrink-0" aria-hidden="true" />
               <span className="truncate max-w-[165px] sm:max-w-none">{locationLabel}</span>
-              <span className="text-white/75 flex-shrink-0">(Explore Map)</span>
+              <span className="text-white/75 flex-shrink-0">({t("exploreMap")})</span>
             </Link>
           </div>
 
@@ -317,8 +319,8 @@ export default function BuyerDashboardPage() {
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search fresh vegetables, fruits, grains..."
-                aria-label="Search fresh vegetables, fruits, grains"
+                placeholder={t("searchPlaceholder")}
+                aria-label={t("searchPlaceholder")}
                 className="w-full bg-transparent text-sm text-[#122B1D] placeholder:text-[#6B7C72] focus:outline-none"
               />
               <Link
@@ -343,21 +345,21 @@ export default function BuyerDashboardPage() {
               >
                 <div className="min-w-0 flex-1">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-[#1B5E20]">
-                    Active Order in Progress
+                    {t("activeOrderInProgress")}
                   </p>
                   <p className="text-sm sm:text-base font-bold text-[#122B1D] mt-0.5 truncate">
-                    {activeOrders[0].farmName || "Local Farm"}
+                    {activeOrders[0].farmName || t("localFarm")}
                     {activeOrders[0].items?.length
-                      ? ` • ${activeOrders[0].items.length} item(s)`
+                      ? ` • ${activeOrders[0].items.length} ${activeOrders[0].items.length === 1 ? t("itemLabel") : t("itemsLabel")}`
                       : ""}
                   </p>
                   <div className="mt-2 flex items-center gap-2.5 flex-wrap">
                     <span className="inline-flex items-center gap-1 bg-[#FEF3C7] text-[#92400E] text-xs font-semibold px-2.5 py-1 rounded-full">
                       <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-                      {getOrderStatusLabel(activeOrders[0].status)}
+                      {translateOrderStatus(activeOrders[0].status, t)}
                     </span>
                     <span className="text-xs text-[#526358]">
-                      Status: {getOrderStatusLabel(activeOrders[0].status)}
+                      {t("statusLabel")}: {translateOrderStatus(activeOrders[0].status, t)}
                     </span>
                   </div>
                 </div>
@@ -373,12 +375,12 @@ export default function BuyerDashboardPage() {
         {/* Categories Strip */}
         <section className="px-4 lg:px-8 mt-5">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-lg font-bold text-[#122B1D]">Categories</h2>
+            <h2 className="text-lg font-bold text-[#122B1D]">{t("categories")}</h2>
             <Link
               href="/buyer/explore"
               className="text-sm font-semibold text-[#1B5E20] hover:underline"
             >
-              See All
+              {t("seeAll")}
             </Link>
           </div>
 
@@ -398,7 +400,7 @@ export default function BuyerDashboardPage() {
                     <Icon className={cn("w-5 h-5 stroke-[2]", cat.iconClass)} aria-hidden="true" />
                   </div>
                   <span className="text-[11px] sm:text-xs font-bold text-[#122B1D] tracking-tight leading-tight whitespace-nowrap">
-                    {cat.name}
+                    {t(cat.labelKey)}
                   </span>
                 </Link>
               );
@@ -412,15 +414,15 @@ export default function BuyerDashboardPage() {
             <div>
               <h2 className="text-lg font-bold text-[#122B1D] flex items-center gap-1.5">
                 <Sprout className="w-4 h-4 text-[#388E3C]" aria-hidden="true" />
-                Fresh Today
+                {t("freshToday")}
               </h2>
-              <p className="text-xs text-[#526358]">Harvested within the last 24 hours</p>
+              <p className="text-xs text-[#526358]">{t("harvestedLast24h")}</p>
             </div>
             <Link
               href="/buyer/explore"
               className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-[#122B1D] hover:text-[#1B5E20] transition-colors"
             >
-              Explore All
+              {t("exploreAll")}
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </Link>
           </div>
@@ -449,7 +451,7 @@ export default function BuyerDashboardPage() {
 
                 {/* Overlaid Harvested Today pill */}
                 <span className="absolute top-3 left-3 inline-flex items-center gap-1 bg-white/95 backdrop-blur-xs text-[#1B5E20] text-[11px] font-semibold px-2.5 py-1 rounded-full shadow-sm">
-                  ✓ Harvested Today • {featuredProduct.farmName || "Local Farm"}
+                  ✓ {t("harvestedToday")} • {featuredProduct.farmName || t("localFarm")}
                 </span>
 
                 {/* Overlaid Heart + Verified Badge */}
@@ -488,8 +490,8 @@ export default function BuyerDashboardPage() {
                     </span>
                   </div>
                   <p className="text-xs text-[#526358] mt-0.5 truncate">
-                    {featuredProduct.farmName || "Local Farm"} •{" "}
-                    {featuredProduct.distanceKm ?? 1.2} km away
+                    {featuredProduct.farmName || t("localFarm")} •{" "}
+                    {featuredProduct.distanceKm ?? 1.2} km {t("away")}
                   </p>
                 </Link>
 
@@ -505,7 +507,7 @@ export default function BuyerDashboardPage() {
                       className="inline-flex items-center gap-1 rounded-full bg-[#1B5E20] hover:bg-[#144718] text-white text-xs sm:text-sm font-semibold px-4 py-2 shadow-sm transition-colors"
                     >
                       <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                      Add to Cart
+                      {t("addToCart")}
                     </button>
                   ) : (
                     <div className="inline-flex items-center gap-2 rounded-full bg-[#388E3C] text-white px-2.5 py-1.5 text-xs font-bold shadow-sm">
@@ -573,7 +575,7 @@ export default function BuyerDashboardPage() {
                           {product.name}
                         </Link>
                         <p className="text-[11px] text-[#526358] truncate mt-0.5">
-                          {product.distanceKm ?? 1.5} km • {product.farmName || "Local Farm"}
+                          {product.distanceKm ?? 1.5} km • {product.farmName || t("localFarm")}
                         </p>
                       </div>
                       <div className="mt-2.5 flex items-center justify-between gap-1.5">
@@ -591,7 +593,7 @@ export default function BuyerDashboardPage() {
                             className="inline-flex items-center gap-0.5 rounded-full bg-[#388E3C] hover:bg-[#2E7D32] text-white text-[11px] font-semibold px-2.5 py-1 transition-colors"
                           >
                             <Plus className="w-3 h-3" aria-hidden="true" />
-                            Add
+                            {t("addShort")}
                           </button>
                         ) : (
                           <div className="inline-flex items-center gap-1.5 rounded-full bg-[#388E3C] text-white px-2 py-0.5 text-[11px] font-bold">
@@ -625,14 +627,14 @@ export default function BuyerDashboardPage() {
         <section className="px-4 lg:px-8 mt-8">
           <div className="flex items-center justify-between mb-3">
             <div>
-              <h2 className="text-lg font-bold text-[#122B1D]">Nearby Local Farms</h2>
-              <p className="text-xs text-[#526358]">Verified smallholder farmers in your region</p>
+              <h2 className="text-lg font-bold text-[#122B1D]">{t("nearbyLocalFarms")}</h2>
+              <p className="text-xs text-[#526358]">{t("verifiedSmallholderSubtitle")}</p>
             </div>
             <Link
               href="/buyer/farmers"
               className="inline-flex items-center gap-1 text-xs font-bold text-[#1B5E20] hover:underline"
             >
-              All Farms <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              {t("allFarms")} <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </Link>
           </div>
 
@@ -653,14 +655,14 @@ export default function BuyerDashboardPage() {
                   <div className="flex items-center gap-2 mb-1.5">
                     <Boxes className="w-4 h-4 text-[#86EFAC]" aria-hidden="true" />
                     <span className="text-[11px] uppercase font-extrabold tracking-wider text-[#86EFAC]">
-                      Commercial Bulk Procurement
+                      {t("bulkCalloutBadge")}
                     </span>
                   </div>
                   <h2 className="text-base sm:text-lg font-extrabold mb-1">
-                    Buying for a Restaurant, Hostel or Supermarket?
+                    {t("bulkCalloutTitle")}
                   </h2>
                   <p className="text-white/80 text-xs max-w-md">
-                    Post requirements in bulk (100 kg+) and get matched directly with verified farmers at farm-gate pricing.
+                    {t("bulkCalloutDesc")}
                   </p>
                 </div>
 
@@ -672,7 +674,7 @@ export default function BuyerDashboardPage() {
                       "flex-shrink-0 bg-[#388E3C] hover:bg-[#2E7D32] text-white font-bold text-xs h-9 px-4 rounded-full shadow-sm",
                   })}
                 >
-                  Post Bulk Request
+                  {t("postBulkRequest")}
                 </Link>
               </div>
             </CardContent>

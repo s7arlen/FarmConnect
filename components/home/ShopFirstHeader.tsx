@@ -14,7 +14,9 @@ import { useAuthStore } from "@/store/authStore";
 import { useMounted } from "@/lib/useMounted";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import InstallButton from "@/components/pwa/InstallButton";
+import LanguageSwitcher from "@/components/shared/LanguageSwitcher";
 import { BrandLogo } from "@/components/shared/BrandLogo";
+import { useTranslation } from "@/store/languageStore";
 import { getInitials } from "@/lib/utils";
 
 interface NotificationItem {
@@ -51,6 +53,7 @@ export default function ShopFirstHeader({
   const router = useRouter();
   const mounted = useMounted();
   const user = useAuthStore((s) => s.user);
+  const { t } = useTranslation();
 
   const [showNotifications, setShowNotifications] = useState(false);
   const [notifications, setNotifications] =
@@ -148,6 +151,7 @@ export default function ShopFirstHeader({
             <div className="flex items-center gap-2 flex-shrink-0">
               {/* Compact PWA Install Button */}
               <InstallButton variant="dark" iconOnly />
+              <LanguageSwitcher variant="emerald" compact />
 
               {/* Notification Bell */}
               <button
@@ -204,8 +208,8 @@ export default function ShopFirstHeader({
               type="search"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Search fresh vegetables, fruits, grains..."
-              aria-label="Search fresh vegetables, fruits, grains"
+              placeholder={t("searchPlaceholder")}
+              aria-label={t("searchPlaceholder")}
               className="w-full h-11 bg-white text-gray-900 placeholder:text-gray-400 rounded-xl pl-10 pr-16 text-sm focus:outline-none focus:ring-2 focus:ring-[#4ADE80]/60 shadow-sm"
             />
             {searchQuery && (
@@ -252,7 +256,7 @@ export default function ShopFirstHeader({
               <div className="flex items-center gap-2">
                 <Bell className="w-4 h-4 text-[#1B5E20]" aria-hidden="true" />
                 <h2 className="text-sm font-bold text-gray-900">
-                  Notifications
+                  {t("notificationsTitle")}
                 </h2>
               </div>
               <button
@@ -267,7 +271,7 @@ export default function ShopFirstHeader({
 
             {notifications.length === 0 ? (
               <p className="text-xs text-gray-500 text-center py-6">
-                You&apos;re all caught up! No notifications yet.
+                {t("noNotifications")}
               </p>
             ) : (
               <div className="divide-y divide-gray-100 py-1">
@@ -301,7 +305,7 @@ export default function ShopFirstHeader({
                   onClick={handleMarkAllRead}
                   className="w-full py-2 bg-[#E8F3EA] text-[#1B5E20] text-xs font-bold rounded-xl hover:bg-[#1B5E20] hover:text-white transition-colors"
                 >
-                  Mark all as read
+                  {t("markAllRead")}
                 </button>
               </div>
             )}

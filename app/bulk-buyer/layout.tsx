@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { cn, findActiveNavHref, getInitials } from "@/lib/utils";
 import { useAuthStore } from "@/store/authStore";
+import { useTranslation } from "@/store/languageStore";
 import { useMounted } from "@/lib/useMounted";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { toast } from "sonner";
@@ -26,20 +27,20 @@ import { BrandLogo } from "@/components/shared/BrandLogo";
 import { PageTransition } from "@/components/motion/MotionPrimitives";
 
 const SIDEBAR_LINKS = [
-  { href: "/bulk-buyer/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/bulk-buyer/requirements", label: "Requirements", icon: FileText },
-  { href: "/bulk-buyer/requirements/create", label: "New Requirement", icon: Plus },
-  { href: "/bulk-buyer/matches", label: "Find Farmers & Matches", icon: TrendingUp },
-  { href: "/bulk-buyer/orders", label: "Bulk Orders", icon: ClipboardList },
-  { href: "/bulk-buyer/profile", label: "Company Profile", icon: User },
+  { href: "/bulk-buyer/dashboard", labelKey: "dashboard" as const, icon: LayoutDashboard },
+  { href: "/bulk-buyer/requirements", labelKey: "requirements" as const, icon: FileText },
+  { href: "/bulk-buyer/requirements/create", labelKey: "newRequirement" as const, icon: Plus },
+  { href: "/bulk-buyer/matches", labelKey: "findFarmersMatches" as const, icon: TrendingUp },
+  { href: "/bulk-buyer/orders", labelKey: "bulkOrders" as const, icon: ClipboardList },
+  { href: "/bulk-buyer/profile", labelKey: "companyProfile" as const, icon: User },
 ];
 
-const MOBILE_NAV: MobileNavItem[] = [
-  { href: "/bulk-buyer/dashboard", label: "Home", icon: LayoutDashboard, exact: true },
-  { href: "/bulk-buyer/matches", label: "Matches", icon: Users },
-  { href: "/bulk-buyer/requirements", label: "Requirements", icon: FileText },
-  { href: "/bulk-buyer/orders", label: "Orders", icon: ClipboardList },
-  { href: "/bulk-buyer/profile", label: "Profile", icon: User },
+const MOBILE_NAV_CONFIG = [
+  { href: "/bulk-buyer/dashboard", labelKey: "home" as const, icon: LayoutDashboard, exact: true },
+  { href: "/bulk-buyer/matches", labelKey: "matches" as const, icon: Users },
+  { href: "/bulk-buyer/requirements", labelKey: "requirements" as const, icon: FileText },
+  { href: "/bulk-buyer/orders", labelKey: "orders" as const, icon: ClipboardList },
+  { href: "/bulk-buyer/profile", labelKey: "profile" as const, icon: User },
 ];
 
 export default function BulkBuyerLayout({ children }: { children: React.ReactNode }) {
@@ -48,7 +49,20 @@ export default function BulkBuyerLayout({ children }: { children: React.ReactNod
   const mounted = useMounted();
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
+  const { t } = useTranslation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const translatedSidebarLinks = SIDEBAR_LINKS.map((l) => ({
+    href: l.href,
+    label: t(l.labelKey),
+    icon: l.icon,
+  }));
+  const mobileNavItems: MobileNavItem[] = MOBILE_NAV_CONFIG.map((m) => ({
+    href: m.href,
+    label: t(m.labelKey),
+    icon: m.icon,
+    exact: m.exact,
+  }));
 
   const activeUser = mounted ? user : null;
 
@@ -65,10 +79,10 @@ export default function BulkBuyerLayout({ children }: { children: React.ReactNod
 
   const activeHref = findActiveNavHref(
     pathname,
-    SIDEBAR_LINKS.map((l) => l.href)
+    translatedSidebarLinks.map((l) => l.href)
   );
-  const activeLink = SIDEBAR_LINKS.find((l) => l.href === activeHref);
-  const headerTitle = activeLink?.label || "Bulk Procurement";
+  const activeLink = translatedSidebarLinks.find((l) => l.href === activeHref);
+  const headerTitle = activeLink?.label || t("bulkBuyerPortal");
 
   return (
     <div className="flex h-[100dvh] bg-brand-cream overflow-hidden">
@@ -80,7 +94,7 @@ export default function BulkBuyerLayout({ children }: { children: React.ReactNod
             <div className="min-w-0">
               <span className="font-bold text-base text-brand-text block leading-none">FarmConnect</span>
               <span className="text-[10px] text-brand-green font-semibold tracking-wide uppercase whitespace-nowrap block mt-0.5">
-                Bulk Buyer Portal
+                {t("bulkBuyerPortal")}
               </span>
             </div>
           </Link>
@@ -88,7 +102,7 @@ export default function BulkBuyerLayout({ children }: { children: React.ReactNod
         </div>
 
         <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto" aria-label="Bulk buyer navigation">
-          {SIDEBAR_LINKS.map((link) => {
+          {translatedSidebarLinks.map((link) => {
             const Icon = link.icon;
             const active = activeHref === link.href;
             return (
@@ -122,7 +136,7 @@ export default function BulkBuyerLayout({ children }: { children: React.ReactNod
                 </Avatar>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-brand-text truncate">{activeUser.name}</p>
-                  <p className="text-xs text-brand-muted">Commercial Buyer</p>
+                  <p className="text-xs text-brand-muted">{t("roleBulkBuyer")}</p>
                 </div>
               </div>
               <button
@@ -131,7 +145,7 @@ export default function BulkBuyerLayout({ children }: { children: React.ReactNod
                 className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-brand-muted hover:bg-red-50 hover:text-brand-error w-full transition-colors"
               >
                 <LogOut className="w-4 h-4" aria-hidden="true" />
-                Logout
+                {t("logout")}
               </button>
             </>
           ) : (
@@ -140,7 +154,7 @@ export default function BulkBuyerLayout({ children }: { children: React.ReactNod
               className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium bg-brand-green text-white hover:bg-brand-dark w-full transition-colors"
             >
               <User className="w-4 h-4" aria-hidden="true" />
-              Sign In
+              {t("signIn")}
             </Link>
           )}
         </div>
@@ -150,11 +164,11 @@ export default function BulkBuyerLayout({ children }: { children: React.ReactNod
       <PortalDrawer
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
-        title="Bulk Buyer Menu"
-        links={SIDEBAR_LINKS}
+        title={t("bulkBuyerMenu")}
+        links={translatedSidebarLinks}
         activeHref={activeHref}
         user={activeUser}
-        roleLabel="Commercial Buyer"
+        roleLabel={t("roleBulkBuyer")}
         onLogout={handleLogout}
         showSignInWhenLoggedOut
       />
@@ -172,7 +186,7 @@ export default function BulkBuyerLayout({ children }: { children: React.ReactNod
                 className="p-1.5 px-2.5 rounded-lg bg-brand-light text-brand-green font-semibold text-xs flex items-center gap-1 hover:bg-brand-light/80 transition-colors"
               >
                 <Plus className="w-4 h-4" aria-hidden="true" />
-                <span>Post</span>
+                <span>{t("postLabel")}</span>
               </Link>
             </div>
           }
@@ -184,7 +198,7 @@ export default function BulkBuyerLayout({ children }: { children: React.ReactNod
       </div>
 
       {/* App-Like Mobile Bottom Navigation Bar */}
-      <MobileBottomNav items={MOBILE_NAV} />
+      <MobileBottomNav items={mobileNavItems} />
     </div>
   );
 }

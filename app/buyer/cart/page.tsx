@@ -17,7 +17,7 @@ import {
 import TopographicEmeraldHeader from "@/components/home/TopographicEmeraldHeader";
 import { useCartStore } from "@/store/cartStore";
 import { FARM_CLUSTER_LOCATIONS, useLocationStore } from "@/store/locationStore";
-import { useMounted } from "@/lib/useMounted";
+import { useTranslation } from "@/store/languageStore";
 import { calculateDistance } from "@/lib/utils";
 import { FARM_EASE } from "@/components/motion/MotionPrimitives";
 
@@ -50,7 +50,7 @@ function CartThumbnail({ src, alt }: { src?: string; alt: string }) {
 }
 
 export default function CartPage() {
-  const mounted = useMounted();
+  const { t, mounted } = useTranslation();
   const items = useCartStore((s) => s.items);
   const updateQuantity = useCartStore((s) => s.updateQuantity);
   const selectedLocation = useLocationStore((s) => s.selectedLocation);
@@ -72,7 +72,7 @@ export default function CartPage() {
     <div className="w-full max-w-[440px] mx-auto min-h-[calc(100dvh-4rem)] lg:min-h-0 bg-[#F8FAF8] lg:my-6 lg:rounded-[28px] lg:border lg:border-[#E5ECE7] lg:shadow-sm lg:overflow-hidden pb-8">
       {/* Topographic Deep-Emerald Header */}
       <TopographicEmeraldHeader
-        title={`My Cart (${activeItems.length})`}
+        title={`${t("myCart")} (${activeItems.length})`}
         backHref="/?guest=1"
         backLabel="Back to home"
         subtitleNode={
@@ -93,18 +93,17 @@ export default function CartPage() {
             </div>
             <div>
               <h2 className="text-lg font-bold text-[#122B1D]">
-                Your cart is empty
+                {t("cartEmptyTitle")}
               </h2>
               <p className="text-xs text-[#526358] mt-1 leading-relaxed">
-                Add fresh morning harvests from local farms near{" "}
-                {activeLocation.shortName}.
+                {t("cartEmptyDesc")} {activeLocation.shortName}.
               </p>
             </div>
             <Link
               href="/buyer/explore"
               className="inline-flex items-center justify-center gap-2 rounded-full bg-[#1B5E20] hover:bg-[#144718] text-white text-sm font-semibold px-6 py-3 transition-colors"
             >
-              <span>Explore Produce</span>
+              <span>{t("exploreProduce")}</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
           </div>
@@ -124,15 +123,15 @@ export default function CartPage() {
               {freeDeliveryUnlocked ? (
                 <>
                   <strong className="font-bold">
-                    Express Dawn Delivery Unlocked
+                    {t("freeDeliveryUnlocked")}
                   </strong>{" "}
-                  • Free on orders above ₹{FREE_DELIVERY_THRESHOLD}
+                  • {t("freeDeliveryThresholdPrefix")} ₹{FREE_DELIVERY_THRESHOLD}
                 </>
               ) : (
                 <>
-                  Add <strong className="font-bold">₹{amountRemaining}</strong>{" "}
-                  more to unlock Free Express Dawn Delivery (₹
-                  {EXPRESS_DELIVERY_FEE} below ₹{FREE_DELIVERY_THRESHOLD})
+                  {t("addMorePrefix")} <strong className="font-bold">₹{amountRemaining}</strong>{" "}
+                  {t("unlockFreeDeliverySuffix")} (₹
+                  {EXPRESS_DELIVERY_FEE} &lt; ₹{FREE_DELIVERY_THRESHOLD})
                 </>
               )}
             </p>
@@ -234,17 +233,17 @@ export default function CartPage() {
             className="bg-white rounded-2xl border border-[#E5ECE7] p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)]"
           >
             <h2 className="text-[15px] font-bold text-[#122B1D] mb-3">
-              Bill Summary
+              {t("billSummary")}
             </h2>
             <div className="space-y-2 text-sm">
               <div className="flex items-center justify-between text-[#526358]">
-                <span>Item Total</span>
+                <span>{t("itemTotal")}</span>
                 <span className="font-semibold text-[#122B1D] tabular-nums">
                   ₹{Math.round(subtotal)}
                 </span>
               </div>
               <div className="flex items-center justify-between text-[#526358]">
-                <span>Express Dawn Delivery</span>
+                <span>{t("expressDawnDelivery")}</span>
                 <span
                   className={
                     deliveryFee === 0
@@ -252,7 +251,7 @@ export default function CartPage() {
                       : "font-semibold text-[#122B1D] tabular-nums"
                   }
                 >
-                  {deliveryFee === 0 ? "FREE" : `₹${deliveryFee}`}
+                  {deliveryFee === 0 ? t("freeLabel") : `₹${deliveryFee}`}
                 </span>
               </div>
             </div>
@@ -261,7 +260,7 @@ export default function CartPage() {
 
             <div className="flex items-center justify-between">
               <span className="text-[15px] font-bold text-[#122B1D]">
-                To Pay
+                {t("toPay")}
               </span>
               <span className="text-base font-bold text-[#1B5E20] tabular-nums">
                 ₹{Math.round(toPay)}
@@ -275,7 +274,7 @@ export default function CartPage() {
               href="/buyer/checkout"
               className="w-full rounded-full bg-[#1B5E20] hover:bg-[#144718] active:scale-[0.99] text-white font-semibold text-[15px] py-4 flex items-center justify-center gap-2 shadow-sm transition-all"
             >
-              <span>Proceed to Checkout • ₹{Math.round(toPay)}</span>
+              <span>{t("proceedToCheckout")} • ₹{Math.round(toPay)}</span>
               <ArrowRight className="w-4 h-4 stroke-[2.2]" aria-hidden="true" />
             </Link>
           </div>

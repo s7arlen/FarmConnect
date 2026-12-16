@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { cn, findActiveNavHref, getInitials } from "@/lib/utils";
 import { useAuthStore } from "@/store/authStore";
+import { useTranslation } from "@/store/languageStore";
 import { useMounted } from "@/lib/useMounted";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { toast } from "sonner";
@@ -28,23 +29,23 @@ import { BrandLogo } from "@/components/shared/BrandLogo";
 import { PageTransition } from "@/components/motion/MotionPrimitives";
 
 const SIDEBAR_LINKS = [
-  { href: "/admin/dashboard", label: "Overview", icon: LayoutDashboard },
-  { href: "/admin/farmer-verification", label: "Farmer Verification", icon: ShieldCheck },
-  { href: "/admin/users", label: "All Users", icon: Users },
-  { href: "/admin/farmers", label: "Farmers Directory", icon: UserCheck },
-  { href: "/admin/buyers", label: "Buyers Directory", icon: Users },
-  { href: "/admin/products", label: "Produce Moderation", icon: ShoppingBag },
-  { href: "/admin/orders", label: "All Orders", icon: ClipboardList },
-  { href: "/admin/reports", label: "Reports & Disputes", icon: AlertCircle },
-  { href: "/admin/settings", label: "System Settings", icon: Settings },
+  { href: "/admin/dashboard", labelKey: "overview" as const, icon: LayoutDashboard },
+  { href: "/admin/farmer-verification", labelKey: "farmerVerification" as const, icon: ShieldCheck },
+  { href: "/admin/users", labelKey: "allUsers" as const, icon: Users },
+  { href: "/admin/farmers", labelKey: "farmersDirectory" as const, icon: UserCheck },
+  { href: "/admin/buyers", labelKey: "buyersDirectory" as const, icon: Users },
+  { href: "/admin/products", labelKey: "produceModeration" as const, icon: ShoppingBag },
+  { href: "/admin/orders", labelKey: "allOrders" as const, icon: ClipboardList },
+  { href: "/admin/reports", labelKey: "reportsDisputes" as const, icon: AlertCircle },
+  { href: "/admin/settings", labelKey: "systemSettings" as const, icon: Settings },
 ];
 
-const MOBILE_NAV: MobileNavItem[] = [
-  { href: "/admin/dashboard", label: "Overview", icon: LayoutDashboard, exact: true },
-  { href: "/admin/farmer-verification", label: "Verify", icon: ShieldCheck },
-  { href: "/admin/users", label: "Users", icon: Users },
-  { href: "/admin/products", label: "Products", icon: ShoppingBag },
-  { href: "/admin/orders", label: "Orders", icon: ClipboardList },
+const MOBILE_NAV_CONFIG = [
+  { href: "/admin/dashboard", labelKey: "overview" as const, icon: LayoutDashboard, exact: true },
+  { href: "/admin/farmer-verification", labelKey: "verifyShort" as const, icon: ShieldCheck },
+  { href: "/admin/users", labelKey: "usersShort" as const, icon: Users },
+  { href: "/admin/products", labelKey: "productsShort" as const, icon: ShoppingBag },
+  { href: "/admin/orders", labelKey: "orders" as const, icon: ClipboardList },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -53,7 +54,20 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const mounted = useMounted();
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
+  const { t } = useTranslation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const translatedSidebarLinks = SIDEBAR_LINKS.map((l) => ({
+    href: l.href,
+    label: t(l.labelKey),
+    icon: l.icon,
+  }));
+  const mobileNavItems: MobileNavItem[] = MOBILE_NAV_CONFIG.map((m) => ({
+    href: m.href,
+    label: t(m.labelKey),
+    icon: m.icon,
+    exact: m.exact,
+  }));
 
   const activeUser = mounted ? user : null;
 
@@ -70,10 +84,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   const activeHref = findActiveNavHref(
     pathname,
-    SIDEBAR_LINKS.map((l) => l.href)
+    translatedSidebarLinks.map((l) => l.href)
   );
-  const activeLink = SIDEBAR_LINKS.find((l) => l.href === activeHref);
-  const headerTitle = activeLink?.label || "Admin Console";
+  const activeLink = translatedSidebarLinks.find((l) => l.href === activeHref);
+  const headerTitle = activeLink?.label || t("adminConsole");
 
   return (
     <div className="flex h-[100dvh] bg-brand-cream overflow-hidden">
@@ -86,7 +100,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <span className="font-bold text-base text-brand-text block leading-none">FarmConnect</span>
               <span className="inline-flex items-center gap-1 text-[10px] text-brand-error font-bold uppercase tracking-wider mt-0.5">
                 <Shield className="w-3 h-3" aria-hidden="true" />
-                Admin Console
+                {t("adminConsole")}
               </span>
             </div>
           </Link>
@@ -94,7 +108,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
 
         <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto" aria-label="Admin navigation">
-          {SIDEBAR_LINKS.map((link) => {
+          {translatedSidebarLinks.map((link) => {
             const Icon = link.icon;
             const active = activeHref === link.href;
             return (
@@ -127,7 +141,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               </Avatar>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold text-brand-text truncate">{activeUser.name}</p>
-                <p className="text-xs text-brand-muted">Administrator</p>
+                <p className="text-xs text-brand-muted">{t("roleAdmin")}</p>
               </div>
             </div>
           )}
@@ -137,7 +151,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-brand-muted hover:bg-red-50 hover:text-brand-error w-full transition-colors"
           >
             <LogOut className="w-4 h-4" aria-hidden="true" />
-            Logout
+            {t("logout")}
           </button>
         </div>
       </aside>
@@ -146,11 +160,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <PortalDrawer
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
-        title="Admin Menu"
-        links={SIDEBAR_LINKS}
+        title={t("adminMenu")}
+        links={translatedSidebarLinks}
         activeHref={activeHref}
         user={activeUser}
-        roleLabel="Administrator"
+        roleLabel={t("roleAdmin")}
         onLogout={handleLogout}
         accentDark
       />
@@ -180,7 +194,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </div>
 
       {/* App-Like Mobile Bottom Navigation Bar */}
-      <MobileBottomNav items={MOBILE_NAV} />
+      <MobileBottomNav items={mobileNavItems} />
     </div>
   );
 }

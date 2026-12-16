@@ -1,45 +1,58 @@
+"use client";
+
 import React from "react";
 import Link from "next/link";
 import { BrandLogo } from "@/components/shared/BrandLogo";
-
-const FOOTER_LINKS = {
-  Platform: [
-    { label: "Explore Produce", href: "/explore" },
-    { label: "How It Works", href: "/how-it-works" },
-    { label: "For Farmers", href: "/register?role=FARMER" },
-    { label: "For Buyers", href: "/register?role=BUYER" },
-  ],
-  Company: [
-    { label: "About Us", href: "/about" },
-    { label: "Contact Us", href: "/contact" },
-    { label: "Nearby Farmers", href: "/farmers" },
-  ],
-  Support: [
-    { label: "Contact Support", href: "/contact" },
-    { label: "Platform Guide", href: "/how-it-works" },
-    { label: "Community", href: "/about" },
-  ],
-};
-
-const MOBILE_QUICK_LINKS = [
-  { label: "About", href: "/about" },
-  { label: "How It Works", href: "/how-it-works" },
-  { label: "Farmers", href: "/farmers" },
-  { label: "Contact", href: "/contact" },
-  { label: "Privacy", href: "/privacy" },
-  { label: "Terms", href: "/terms" },
-];
+import { useTranslation } from "@/store/languageStore";
 
 export default function Footer() {
   const year = new Date().getFullYear();
+  const { t } = useTranslation();
+
+  const footerColumns = [
+    {
+      title: t("footerPlatform"),
+      links: [
+        { label: t("exploreProduce"), href: "/explore" },
+        { label: t("howItWorks"), href: "/how-it-works" },
+        { label: t("footerForFarmers"), href: "/register?role=FARMER" },
+        { label: t("footerForBuyers"), href: "/register?role=BUYER" },
+      ],
+    },
+    {
+      title: t("footerCompany"),
+      links: [
+        { label: t("footerAboutUs"), href: "/about" },
+        { label: t("footerContactUs"), href: "/contact" },
+        { label: t("nearbyFarmersNav"), href: "/farmers" },
+      ],
+    },
+    {
+      title: t("footerSupport"),
+      links: [
+        { label: t("footerContactSupport"), href: "/contact" },
+        { label: t("footerPlatformGuide"), href: "/how-it-works" },
+        { label: t("footerCommunity"), href: "/about" },
+      ],
+    },
+  ];
+
+  const mobileQuickLinks = [
+    { label: t("about"), href: "/about" },
+    { label: t("howItWorks"), href: "/how-it-works" },
+    { label: t("farmers"), href: "/farmers" },
+    { label: t("contact"), href: "/contact" },
+    { label: t("privacy"), href: "/privacy" },
+    { label: t("terms"), href: "/terms" },
+  ];
 
   return (
     <footer className="lg:bg-brand-dark lg:text-white lg:border-t lg:border-emerald-950/40">
       {/* Compact App-Native Micro-Footer (< 1024px) */}
       <div className="lg:hidden max-w-[440px] md:max-w-3xl mx-auto px-4 py-4 border-t border-[#E5ECE7] text-center space-y-1.5">
         <nav aria-label="Footer quick links" className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-[11px] font-medium text-[#526358]">
-          {MOBILE_QUICK_LINKS.map((link, index) => (
-            <React.Fragment key={link.label}>
+          {mobileQuickLinks.map((link, index) => (
+            <React.Fragment key={link.href}>
               {index > 0 && (
                 <span aria-hidden="true" className="text-[#CBD5CE]">
                   •
@@ -55,7 +68,7 @@ export default function Footer() {
           ))}
         </nav>
         <p className="text-[11px] text-[#6B7C72]">
-          © {year} FarmConnect • Direct from local farms
+          © {year} FarmConnect • {t("footerMobileTagline")}
         </p>
       </div>
 
@@ -70,19 +83,19 @@ export default function Footer() {
               <span className="font-bold text-base tracking-tight">FarmConnect</span>
             </Link>
             <p className="text-white/80 text-xs sm:text-sm leading-relaxed max-w-sm">
-              Connecting local family farms directly with consumers and businesses across Karnataka. Zero middlemen markup.
+              {t("footerDescription")}
             </p>
           </div>
 
           {/* Links Columns (3 cols) */}
-          {Object.entries(FOOTER_LINKS).map(([section, links]) => (
-            <div key={section}>
+          {footerColumns.map((col) => (
+            <div key={col.title}>
               <h3 className="font-semibold text-xs tracking-wider uppercase text-white mb-2.5">
-                {section}
+                {col.title}
               </h3>
               <ul className="space-y-1.5">
-                {links.map((link) => (
-                  <li key={link.label}>
+                {col.links.map((link) => (
+                  <li key={link.href + link.label}>
                     <Link
                       href={link.href}
                       className="text-xs text-white/75 hover:text-white transition-colors"
@@ -98,18 +111,18 @@ export default function Footer() {
 
         {/* Bottom Bar */}
         <div className="border-t border-white/15 pt-4 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs text-white/75">
-          <p>© {year} FarmConnect. All rights reserved.</p>
+          <p>© {year} FarmConnect. {t("footerRightsReserved")}</p>
           <div className="flex items-center gap-3">
             <Link href="/privacy" className="hover:text-white transition-colors">
-              Privacy Policy
+              {t("footerPrivacyPolicy")}
             </Link>
             <span aria-hidden="true">•</span>
             <Link href="/terms" className="hover:text-white transition-colors">
-              Terms of Service
+              {t("footerTermsOfService")}
             </Link>
           </div>
           <p className="text-white/70 hidden md:block">
-            Supporting verified local farmers across Karnataka
+            {t("footerTaglineBottom")}
           </p>
         </div>
       </div>

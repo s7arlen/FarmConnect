@@ -11,14 +11,20 @@ import { PageLoader } from "@/components/shared/LoadingSpinner";
 import {
   formatCurrency,
   formatRelativeTime,
-  getOrderStatusLabel,
   getOrderStatusColor,
 } from "@/lib/utils";
+import { useTranslation, translateOrderStatus } from "@/store/languageStore";
 import type { Order } from "@/types/order";
 
-const STATUS_TABS = ["All", "Active", "Completed", "Cancelled"];
+const STATUS_TABS = [
+  { id: "All", labelKey: "allTab" as const },
+  { id: "Active", labelKey: "activeTab" as const },
+  { id: "Completed", labelKey: "completedTab" as const },
+  { id: "Cancelled", labelKey: "cancelledTab" as const },
+];
 
 export default function OrdersPage() {
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState("All");
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -88,22 +94,22 @@ export default function OrdersPage() {
 
   return (
     <div className="p-4 md:p-8 max-w-5xl mx-auto">
-      <h1 className="text-2xl font-bold text-brand-text mb-6">My Orders</h1>
+      <h1 className="text-2xl font-bold text-brand-text mb-6">{t("myOrders")}</h1>
 
       <div className="flex gap-2 mb-6 overflow-x-auto pb-1">
         {STATUS_TABS.map((tab) => (
           <button
-            key={tab}
+            key={tab.id}
             type="button"
-            onClick={() => setActiveTab(tab)}
-            aria-pressed={activeTab === tab}
+            onClick={() => setActiveTab(tab.id)}
+            aria-pressed={activeTab === tab.id}
             className={`flex-shrink-0 px-4 py-1.5 rounded-full text-sm font-medium border transition-colors ${
-              activeTab === tab
+              activeTab === tab.id
                 ? "bg-brand-green text-white border-brand-green"
                 : "bg-white border-brand-border text-brand-muted hover:border-brand-green"
             }`}
           >
-            {tab}
+            {t(tab.labelKey)}
           </button>
         ))}
       </div>
@@ -115,9 +121,9 @@ export default function OrdersPage() {
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={<ClipboardList className="w-8 h-8" />}
-          title={activeTab === "All" ? "No orders yet" : `No ${activeTab.toLowerCase()} orders`}
-          description="Your orders will appear here once you place them."
-          action={{ label: "Explore Produce", href: "/buyer/explore" }}
+          title={t("noOrdersYet")}
+          description={t("ordersAppearHere")}
+          action={{ label: t("exploreProduce"), href: "/buyer/explore" }}
         />
       ) : (
         <div className="space-y-3">
@@ -129,10 +135,10 @@ export default function OrdersPage() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-1 flex-wrap">
                         <p className="font-semibold text-brand-text">
-                          {order.farmName || "Local Farm"}
+                          {order.farmName || t("localFarm")}
                         </p>
                         <Badge className={getOrderStatusColor(order.status)} variant="secondary">
-                          {getOrderStatusLabel(order.status)}
+                          {translateOrderStatus(order.status, t)}
                         </Badge>
                         <Badge variant="outline" className="text-xs text-brand-muted">
                           {order.paymentMethod === "UPI" ? "UPI (0% fee)" : "Cash on Delivery"}

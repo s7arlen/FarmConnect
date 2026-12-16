@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import StarRating from "@/components/shared/StarRating";
 import { getInitials } from "@/lib/utils";
+import { useTranslation } from "@/store/languageStore";
 import type { Farmer } from "@/types/farmer";
 
 interface FarmerCardProps {
@@ -19,6 +20,7 @@ interface FarmerCardProps {
 }
 
 export default function FarmerCard({ farmer, products, index = 0 }: FarmerCardProps) {
+  const { t } = useTranslation();
   const [coverError, setCoverError] = React.useState(false);
   const [avatarError, setAvatarError] = React.useState(false);
 
@@ -71,7 +73,7 @@ export default function FarmerCard({ farmer, products, index = 0 }: FarmerCardPr
           {farmer.verified && (
             <Badge variant="verified" className="text-[10px]">
               <CheckCircle className="w-3 h-3" />
-              Verified
+              {t("verifiedShort")}
             </Badge>
           )}
         </div>
@@ -124,7 +126,7 @@ export default function FarmerCard({ farmer, products, index = 0 }: FarmerCardPr
             href={`/buyer/farmers/${farmer.id}`}
             className={buttonVariants({ variant: "outline", size: "sm", className: "w-full" })}
           >
-            View Farm
+            {t("viewFarm")}
           </Link>
         </div>
       </div>

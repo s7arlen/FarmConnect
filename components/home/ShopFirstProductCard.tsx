@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Heart, Leaf, Minus, Plus } from "lucide-react";
 import { useCartStore } from "@/store/cartStore";
 import { useWishlistStore } from "@/store/wishlistStore";
+import { useTranslation } from "@/store/languageStore";
 import { useMounted } from "@/lib/useMounted";
 import { FARM_EASE, VIEWPORT_ONCE } from "@/components/motion/MotionPrimitives";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,7 @@ export default function ShopFirstProductCard({
   index = 0,
 }: ShopFirstProductCardProps) {
   const mounted = useMounted();
+  const { t } = useTranslation();
   const addItem = useCartStore((s) => s.addItem);
   const updateQuantity = useCartStore((s) => s.updateQuantity);
   const removeItem = useCartStore((s) => s.removeItem);
@@ -70,7 +72,7 @@ export default function ShopFirstProductCard({
           ) : (
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#E8F3EA] text-[#1B5E20]">
               <Leaf className="w-7 h-7 opacity-70 mb-1" aria-hidden="true" />
-              <span className="text-[11px] font-semibold">Fresh Produce</span>
+              <span className="text-[11px] font-semibold">{t("freshProduceLabel")}</span>
             </div>
           )}
         </Link>
@@ -138,10 +140,10 @@ export default function ShopFirstProductCard({
               {isAvailable ? (
                 <>
                   <Plus className="w-3.5 h-3.5 stroke-[2.4]" aria-hidden="true" />
-                  <span>Add</span>
+                  <span>{t("addShort")}</span>
                 </>
               ) : (
-                <span>Out</span>
+                <span>{t("outShort")}</span>
               )}
             </motion.button>
           ) : (

@@ -22,9 +22,8 @@ import { EmeraldTopographicBackdrop } from "@/components/shared/EmeraldTopograph
 import { DeleteAccountCard } from "@/components/shared/DeleteAccountCard";
 import { useAuthStore } from "@/store/authStore";
 import { useLocationStore } from "@/store/locationStore";
-import { useLanguageStore } from "@/store/languageStore";
+import { useTranslation } from "@/store/languageStore";
 import { type Language } from "@/lib/i18n/translations";
-import { useMounted } from "@/lib/useMounted";
 import { cn, getInitials } from "@/lib/utils";
 import type { Order } from "@/types/order";
 
@@ -35,10 +34,9 @@ const LANGUAGE_LABELS: Record<Language, string> = {
 };
 
 export default function BuyerProfilePage() {
-  const mounted = useMounted();
   const user = useAuthStore((s) => s.user);
   const selectedLocation = useLocationStore((s) => s.selectedLocation);
-  const { language, setLanguage } = useLanguageStore();
+  const { language: activeLanguage, setLanguage, t, mounted } = useTranslation();
 
   const [phone, setPhone] = useState<string | null>(null);
   const [savedAddress, setSavedAddress] = useState<string>("");
@@ -108,15 +106,14 @@ export default function BuyerProfilePage() {
   }, []);
 
   const activeUser = mounted ? user : null;
-  const activeLanguage = mounted ? language : "en";
   const locationLabel = mounted ? selectedLocation.name : "Bantwal";
   const shortLocation = locationLabel.split(",")[0];
   const roleLabel =
     activeUser?.role === "BULK_BUYER"
-      ? "Verified Bulk Buyer"
+      ? t("verifiedBulkBuyer")
       : activeUser?.role === "FARMER"
-      ? "Verified Farmer"
-      : "Verified Buyer";
+      ? t("verifiedFarmer")
+      : t("verifiedBuyer");
 
   return (
     <div className="min-h-full bg-[#F8FAF8] pb-24 lg:pb-12">
@@ -141,7 +138,7 @@ export default function BuyerProfilePage() {
                   className="w-full h-full object-contain"
                 />
               </Link>
-              <h1 className="text-xl font-bold tracking-tight text-white">Profile</h1>
+              <h1 className="text-xl font-bold tracking-tight text-white">{t("profile")}</h1>
             </div>
 
             <Link
@@ -149,7 +146,7 @@ export default function BuyerProfilePage() {
               className="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 backdrop-blur-sm border border-white/30 text-white text-xs font-semibold px-3.5 py-2 rounded-full transition-colors"
             >
               <Settings className="w-3.5 h-3.5" aria-hidden="true" />
-              Edit Profile
+              {t("editProfile")}
             </Link>
           </div>
         </header>
@@ -176,14 +173,14 @@ export default function BuyerProfilePage() {
 
             <div className="min-w-0 flex-1">
               <h2 className="text-xl font-bold text-[#122B1D] truncate">
-                {activeUser?.name || "Account Member"}
+                {activeUser?.name || t("accountMember")}
               </h2>
               <span className="inline-block mt-1 bg-[#E8F3EA] text-[#1B5E20] text-xs font-semibold px-3 py-0.5 rounded-full">
                 {roleLabel}
               </span>
               <div className="mt-2 flex items-center gap-1.5 text-xs sm:text-sm text-[#526358]">
                 <Mail className="w-3.5 h-3.5 text-[#526358] flex-shrink-0" aria-hidden="true" />
-                <span className="truncate">{activeUser?.email || "Not signed in"}</span>
+                <span className="truncate">{activeUser?.email || t("notSignedIn")}</span>
               </div>
               {phone && (
                 <p className="text-xs text-[#526358] mt-0.5">{phone}</p>
@@ -200,13 +197,13 @@ export default function BuyerProfilePage() {
           >
             <ReceiptText className="w-4 h-4 text-[#1B5E20] mx-auto" aria-hidden="true" />
             <p className="text-lg font-extrabold text-[#122B1D] mt-1">{orderCount}</p>
-            <p className="text-xs text-[#526358] font-medium">Orders</p>
+            <p className="text-xs text-[#526358] font-medium">{t("orders")}</p>
           </Link>
 
           <div className="bg-[#FEF3C7]/70 border border-[#FDE68A] rounded-2xl p-3.5 text-center">
             <Coins className="w-4 h-4 text-[#B45309] mx-auto" aria-hidden="true" />
             <p className="text-lg font-extrabold text-[#122B1D] mt-1">₹{savedAmount}</p>
-            <p className="text-xs text-[#526358] font-medium">Saved</p>
+            <p className="text-xs text-[#526358] font-medium">{t("savedLabel")}</p>
           </div>
 
           <Link
@@ -215,13 +212,13 @@ export default function BuyerProfilePage() {
           >
             <Tractor className="w-4 h-4 text-[#1B5E20] mx-auto" aria-hidden="true" />
             <p className="text-lg font-extrabold text-[#122B1D] mt-1">{localFarmCount}</p>
-            <p className="text-xs text-[#526358] font-medium">Local Farms</p>
+            <p className="text-xs text-[#526358] font-medium">{t("localFarmsLabel")}</p>
           </Link>
         </div>
 
         {/* Account & Preferences Card */}
         <section className="mx-4 lg:mx-8 mt-4 bg-white rounded-2xl border border-[#E5ECE7] p-4 shadow-xs">
-          <h2 className="text-sm font-bold text-[#122B1D] mb-2">Account & Preferences</h2>
+          <h2 className="text-sm font-bold text-[#122B1D] mb-2">{t("accountPreferences")}</h2>
 
           <div className="divide-y divide-[#EDF2EE]">
             <Link
@@ -234,10 +231,10 @@ export default function BuyerProfilePage() {
                 </span>
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-[#122B1D] group-hover:text-[#1B5E20] transition-colors">
-                    Saved Delivery Address
+                    {t("savedDeliveryAddress")}
                   </p>
                   <p className="text-xs text-[#526358] truncate">
-                    {savedAddress || `${shortLocation} • Primary`}
+                    {savedAddress || `${shortLocation} • ${t("primaryLabel")}`}
                   </p>
                 </div>
               </div>
@@ -257,7 +254,7 @@ export default function BuyerProfilePage() {
                   </span>
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-[#122B1D] group-hover:text-[#1B5E20] transition-colors">
-                      Language
+                      {t("languageLabel")}
                     </p>
                     <p className="text-xs text-[#526358] truncate">
                       {LANGUAGE_LABELS[activeLanguage]}
@@ -307,10 +304,10 @@ export default function BuyerProfilePage() {
                 </span>
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-[#122B1D] group-hover:text-[#1B5E20] transition-colors">
-                    Notifications
+                    {t("notificationsLabel")}
                   </p>
                   <p className="text-xs text-[#526358] truncate">
-                    {orderAlerts ? "Push & SMS enabled" : "Order alerts paused"}
+                    {orderAlerts ? t("pushSmsEnabled") : t("orderAlertsPaused")}
                   </p>
                 </div>
               </div>
@@ -327,9 +324,9 @@ export default function BuyerProfilePage() {
                 </span>
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-[#122B1D] group-hover:text-[#1B5E20] transition-colors">
-                    Help & Support
+                    {t("helpSupport")}
                   </p>
-                  <p className="text-xs text-[#526358] truncate">FAQ & customer care</p>
+                  <p className="text-xs text-[#526358] truncate">{t("faqCustomerCare")}</p>
                 </div>
               </div>
               <ChevronRight className="w-4 h-4 text-[#6B7C72] flex-shrink-0" aria-hidden="true" />

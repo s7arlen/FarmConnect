@@ -7,6 +7,7 @@ import { cn, getInitials } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import LanguageSwitcher from "@/components/shared/LanguageSwitcher";
 import { BrandLogo } from "@/components/shared/BrandLogo";
+import { useTranslation } from "@/store/languageStore";
 
 export interface PortalNavLink {
   href: string;
@@ -44,6 +45,7 @@ export default function PortalDrawer({
   accentDark = false,
   extraContent,
 }: PortalDrawerProps) {
+  const { t } = useTranslation();
   useEffect(() => {
     if (!open) return;
     function handleKeyDown(e: KeyboardEvent) {
@@ -140,7 +142,7 @@ export default function PortalDrawer({
                 className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-brand-muted hover:bg-red-50 hover:text-brand-error w-full transition-colors"
               >
                 <LogOut className="w-4 h-4" aria-hidden="true" />
-                Logout
+                {t("logout")}
               </button>
             </>
           ) : showSignInWhenLoggedOut ? (
@@ -150,7 +152,7 @@ export default function PortalDrawer({
               className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium bg-brand-green text-white hover:bg-brand-dark w-full transition-colors"
             >
               <User className="w-4 h-4" aria-hidden="true" />
-              Sign In
+              {t("signIn")}
             </Link>
           ) : (
             <button
@@ -162,7 +164,7 @@ export default function PortalDrawer({
               className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-brand-muted hover:bg-red-50 hover:text-brand-error w-full transition-colors"
             >
               <LogOut className="w-4 h-4" aria-hidden="true" />
-              Logout
+              {t("logout")}
             </button>
           )}
         </div>

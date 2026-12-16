@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { cn, findActiveNavHref, getInitials } from "@/lib/utils";
 import { useAuthStore } from "@/store/authStore";
+import { useTranslation } from "@/store/languageStore";
 import { useMounted } from "@/lib/useMounted";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { toast } from "sonner";
@@ -31,23 +32,23 @@ import { BrandLogo } from "@/components/shared/BrandLogo";
 import { PageTransition } from "@/components/motion/MotionPrimitives";
 
 const SIDEBAR_LINKS = [
-  { href: "/farmer/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/farmer/products", label: "My Products", icon: Package },
-  { href: "/farmer/stock", label: "Stock Management", icon: Layers },
-  { href: "/farmer/products/add", label: "Add Product", icon: Plus },
-  { href: "/farmer/orders", label: "Orders", icon: ClipboardList },
-  { href: "/farmer/bulk-requests", label: "Bulk Requests", icon: Inbox },
-  { href: "/farmer/analytics", label: "Analytics", icon: BarChart3 },
-  { href: "/farmer/farm", label: "Farm Profile", icon: HomeIcon },
-  { href: "/farmer/settings", label: "Settings", icon: Settings },
+  { href: "/farmer/dashboard", labelKey: "dashboard" as const, icon: LayoutDashboard },
+  { href: "/farmer/products", labelKey: "myProducts" as const, icon: Package },
+  { href: "/farmer/stock", labelKey: "stockManagement" as const, icon: Layers },
+  { href: "/farmer/products/add", labelKey: "addProduct" as const, icon: Plus },
+  { href: "/farmer/orders", labelKey: "orders" as const, icon: ClipboardList },
+  { href: "/farmer/bulk-requests", labelKey: "bulkRequests" as const, icon: Inbox },
+  { href: "/farmer/analytics", labelKey: "analytics" as const, icon: BarChart3 },
+  { href: "/farmer/farm", labelKey: "farmProfile" as const, icon: HomeIcon },
+  { href: "/farmer/settings", labelKey: "settings" as const, icon: Settings },
 ];
 
-const MOBILE_NAV: MobileNavItem[] = [
-  { href: "/farmer/dashboard", label: "Dashboard", icon: LayoutDashboard, exact: true },
-  { href: "/farmer/products", label: "Harvest", icon: Sprout },
-  { href: "/farmer/products/add", label: "+ List", icon: PlusCircle },
-  { href: "/farmer/orders", label: "Orders", icon: ClipboardList },
-  { href: "/farmer/analytics", label: "Payouts", icon: Wallet },
+const MOBILE_NAV_CONFIG = [
+  { href: "/farmer/dashboard", labelKey: "dashboard" as const, icon: LayoutDashboard, exact: true },
+  { href: "/farmer/products", labelKey: "harvest" as const, icon: Sprout },
+  { href: "/farmer/products/add", labelKey: "listShort" as const, icon: PlusCircle },
+  { href: "/farmer/orders", labelKey: "orders" as const, icon: ClipboardList },
+  { href: "/farmer/analytics", labelKey: "payouts" as const, icon: Wallet },
 ];
 
 export default function FarmerLayout({ children }: { children: React.ReactNode }) {
@@ -56,7 +57,20 @@ export default function FarmerLayout({ children }: { children: React.ReactNode }
   const mounted = useMounted();
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
+  const { t } = useTranslation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const translatedSidebarLinks = SIDEBAR_LINKS.map((l) => ({
+    href: l.href,
+    label: t(l.labelKey),
+    icon: l.icon,
+  }));
+  const mobileNavItems: MobileNavItem[] = MOBILE_NAV_CONFIG.map((m) => ({
+    href: m.href,
+    label: t(m.labelKey),
+    icon: m.icon,
+    exact: m.exact,
+  }));
 
   const activeUser = mounted ? user : null;
   const isFarmerDashboard = pathname === "/farmer/dashboard";
@@ -76,10 +90,10 @@ export default function FarmerLayout({ children }: { children: React.ReactNode }
 
   const activeHref = findActiveNavHref(
     pathname,
-    SIDEBAR_LINKS.map((l) => l.href)
+    translatedSidebarLinks.map((l) => l.href)
   );
-  const currentLink = SIDEBAR_LINKS.find((l) => l.href === activeHref);
-  const headerTitle = currentLink ? currentLink.label : "Farmer Portal";
+  const currentLink = translatedSidebarLinks.find((l) => l.href === activeHref);
+  const headerTitle = currentLink ? currentLink.label : t("farmerPortal");
 
   return (
     <div className="flex h-[100dvh] bg-brand-cream overflow-hidden">
@@ -92,7 +106,7 @@ export default function FarmerLayout({ children }: { children: React.ReactNode }
             <div className="min-w-0">
               <span className="font-bold text-base text-brand-text block leading-none">FarmConnect</span>
               <span className="text-[10px] text-brand-green font-semibold tracking-wide uppercase whitespace-nowrap block mt-0.5">
-                Farmer Portal
+                {t("farmerPortal")}
               </span>
             </div>
           </Link>
@@ -101,7 +115,7 @@ export default function FarmerLayout({ children }: { children: React.ReactNode }
 
         {/* Navigation Links */}
         <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto" aria-label="Farmer navigation">
-          {SIDEBAR_LINKS.map((link) => {
+          {translatedSidebarLinks.map((link) => {
             const Icon = link.icon;
             const active = activeHref === link.href;
             return (
@@ -135,7 +149,7 @@ export default function FarmerLayout({ children }: { children: React.ReactNode }
               </Avatar>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold text-brand-text truncate">{activeUser.name}</p>
-                <p className="text-xs text-brand-muted">Farmer</p>
+                <p className="text-xs text-brand-muted">{t("roleFarmer")}</p>
               </div>
             </div>
           )}
@@ -145,7 +159,7 @@ export default function FarmerLayout({ children }: { children: React.ReactNode }
             className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-brand-muted hover:bg-red-50 hover:text-brand-error w-full transition-colors"
           >
             <LogOut className="w-4 h-4" aria-hidden="true" />
-            Logout
+            {t("logout")}
           </button>
         </div>
       </aside>
@@ -154,11 +168,11 @@ export default function FarmerLayout({ children }: { children: React.ReactNode }
       <PortalDrawer
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
-        title="Farmer Menu"
-        links={SIDEBAR_LINKS}
+        title={t("farmerMenu")}
+        links={translatedSidebarLinks}
         activeHref={activeHref}
         user={activeUser}
-        roleLabel="Farmer"
+        roleLabel={t("roleFarmer")}
         onLogout={handleLogout}
       />
 
@@ -195,7 +209,7 @@ export default function FarmerLayout({ children }: { children: React.ReactNode }
       </div>
 
       {/* Persistent App Bottom Nav for Mobile Screens */}
-      {!isAddHarvestPage && <MobileBottomNav items={MOBILE_NAV} />}
+      {!isAddHarvestPage && <MobileBottomNav items={mobileNavItems} />}
     </div>
   );
 }

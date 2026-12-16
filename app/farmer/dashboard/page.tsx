@@ -15,7 +15,9 @@ import {
   X,
 } from "lucide-react";
 import { PageLoader } from "@/components/shared/LoadingSpinner";
+import LanguageSwitcher from "@/components/shared/LanguageSwitcher";
 import { useAuthStore } from "@/store/authStore";
+import { useTranslation } from "@/store/languageStore";
 import { DEMO_PRODUCTS, DEMO_ORDERS, DEMO_FARMERS } from "@/data/demo";
 import { cn } from "@/lib/utils";
 import { FARM_EASE } from "@/components/motion/MotionPrimitives";
@@ -75,6 +77,7 @@ function ProductThumb({ src, alt }: { src?: string; alt: string }) {
 
 export default function FarmerDashboardPage() {
   const user = useAuthStore((s) => s.user);
+  const { t } = useTranslation();
   const [farmerInfo, setFarmerInfo] = useState<DashboardFarmer | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -264,12 +267,12 @@ export default function FarmerDashboardPage() {
   return (
     <div className="w-full max-w-[440px] mx-auto min-h-[calc(100dvh-4rem)] lg:min-h-0 bg-[#F8FAF8] lg:my-6 lg:rounded-[28px] lg:border lg:border-[#E5ECE7] lg:shadow-sm lg:overflow-hidden pb-8">
       {/* Topographic Deep-Emerald Header */}
-      <header className="relative bg-[#1B5E20] text-white overflow-hidden px-4 pt-[max(env(safe-area-inset-top),1.15rem)] pb-11">
+      <header className="relative bg-[#1B5E20] text-white px-4 pt-[max(env(safe-area-inset-top),1.15rem)] pb-11">
         <svg
           viewBox="0 0 440 132"
           preserveAspectRatio="xMidYMid slice"
           fill="none"
-          className="pointer-events-none select-none absolute inset-0 w-full h-full"
+          className="pointer-events-none select-none absolute inset-0 w-full h-full overflow-hidden"
           aria-hidden="true"
         >
           <rect width="440" height="132" fill="#1B5E20" />
@@ -321,18 +324,21 @@ export default function FarmerDashboardPage() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowNotifications((prev) => !prev)}
-            aria-label="View farmer notifications"
-            aria-expanded={showNotifications}
-            className="relative w-10 h-10 rounded-full hover:bg-white/15 flex items-center justify-center text-white transition-colors flex-shrink-0 cursor-pointer"
-          >
-            <Bell className="w-5 h-5 stroke-[1.9]" aria-hidden="true" />
-            {hasUnread && (
-              <span className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-[#4ADE80] ring-2 ring-[#1B5E20]" />
-            )}
-          </button>
+          <div className="flex items-center gap-1.5 flex-shrink-0">
+            <LanguageSwitcher variant="emerald" compact />
+            <button
+              type="button"
+              onClick={() => setShowNotifications((prev) => !prev)}
+              aria-label="View farmer notifications"
+              aria-expanded={showNotifications}
+              className="relative w-10 h-10 rounded-full hover:bg-white/15 flex items-center justify-center text-white transition-colors flex-shrink-0 cursor-pointer"
+            >
+              <Bell className="w-5 h-5 stroke-[1.9]" aria-hidden="true" />
+              {hasUnread && (
+                <span className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-[#4ADE80] ring-2 ring-[#1B5E20]" />
+              )}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -341,7 +347,7 @@ export default function FarmerDashboardPage() {
         <div className="mx-4 mt-2 mb-4 bg-white rounded-2xl border border-[#E5ECE7] shadow-lg p-3.5 relative z-20 space-y-2">
           <div className="flex items-center justify-between border-b border-[#EDF2EE] pb-2">
             <span className="text-xs font-bold text-[#122B1D]">
-              Farm Updates
+              {t("farmUpdates")}
             </span>
             <button
               type="button"
@@ -373,14 +379,14 @@ export default function FarmerDashboardPage() {
         <div className="bg-[#FEF3C7] px-4 py-2.5 flex items-center gap-2 text-xs font-semibold text-[#78350F]">
           <Sun className="w-4 h-4 text-[#F59E0B] flex-shrink-0" aria-hidden="true" />
           <span>
-            Morning Harvest Window Open • {Math.max(pendingOrders.length, 3)}{" "}
-            Pending Pickups
+            {t("morningHarvestWindowOpen")} • {Math.max(pendingOrders.length, 3)}{" "}
+            {t("pendingPickups")}
           </span>
         </div>
 
         <div className="p-5">
           <span className="block text-[11px] font-bold uppercase tracking-wider text-[#526358]">
-            Weekly Earnings
+            {t("weeklyEarnings")}
           </span>
 
           <div className="mt-1 flex items-center gap-2.5 flex-wrap">
@@ -388,7 +394,7 @@ export default function FarmerDashboardPage() {
               ₹{weeklyEarningsDisplay.toLocaleString("en-IN")}
             </span>
             <span className="rounded-full bg-[#E8F3EA] text-[#1B5E20] text-xs font-semibold px-2.5 py-1">
-              ↑ +18% this week
+              ↑ {t("thisWeekGrowth")}
             </span>
           </div>
 
@@ -396,9 +402,9 @@ export default function FarmerDashboardPage() {
           <div className="grid grid-cols-3 divide-x divide-[#EDF2EE] my-4 text-center">
             <div className="px-1">
               <p className="text-[15px] font-bold text-[#122B1D] tabular-nums">
-                {activeHarvestCount} Active
+                {activeHarvestCount} {t("activeLabel")}
               </p>
-              <p className="text-[11px] text-[#526358] mt-0.5">Harvests</p>
+              <p className="text-[11px] text-[#526358] mt-0.5">{t("harvestsLabel")}</p>
             </div>
             <div className="px-1">
               <p className="text-[15px] font-bold text-[#122B1D] inline-flex items-center justify-center gap-1 tabular-nums">
@@ -408,11 +414,11 @@ export default function FarmerDashboardPage() {
                   aria-hidden="true"
                 />
               </p>
-              <p className="text-[11px] text-[#526358] mt-0.5">Rating</p>
+              <p className="text-[11px] text-[#526358] mt-0.5">{t("ratingLabel")}</p>
             </div>
             <div className="px-1">
-              <p className="text-[15px] font-bold text-[#122B1D]">100% Direct</p>
-              <p className="text-[11px] text-[#526358] mt-0.5">Earnings</p>
+              <p className="text-[15px] font-bold text-[#122B1D]">{t("directEarningsValue")}</p>
+              <p className="text-[11px] text-[#526358] mt-0.5">{t("earningsLabel")}</p>
             </div>
           </div>
 
@@ -422,7 +428,7 @@ export default function FarmerDashboardPage() {
             className="w-full rounded-full bg-[#1B5E20] hover:bg-[#144718] active:scale-[0.99] text-white font-semibold text-sm py-3.5 flex items-center justify-center gap-2 shadow-sm transition-all"
           >
             <Plus className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
-            <span>Add New Harvest</span>
+            <span>{t("addNewHarvest")}</span>
             <ArrowRight className="w-4 h-4 stroke-[2.2]" aria-hidden="true" />
           </Link>
         </div>
@@ -432,31 +438,30 @@ export default function FarmerDashboardPage() {
       <section aria-label="Active Harvest Listings" className="px-4 mt-5">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-lg font-bold text-[#122B1D]">
-            Active Harvest Listings
+            {t("activeHarvestListings")}
           </h2>
           <Link
             href="/farmer/products"
             className="text-xs font-semibold text-[#1B5E20] hover:underline"
           >
-            Manage All →
+            {t("manageAll")} →
           </Link>
         </div>
 
         {products.length === 0 ? (
           <div className="bg-white rounded-2xl border border-[#E5ECE7] p-6 text-center space-y-3">
             <p className="text-sm font-semibold text-[#122B1D]">
-              No harvests listed yet
+              {t("noHarvestsListedYet")}
             </p>
             <p className="text-xs text-[#526358]">
-              Publish today&apos;s morning harvest so nearby buyers can order
-              directly.
+              {t("publishTodaysHarvest")}
             </p>
             <Link
               href="/farmer/products/add"
               className="inline-flex items-center gap-1.5 rounded-full bg-[#1B5E20] text-white text-xs font-semibold px-4 py-2"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Add Harvest</span>
+              <span>{t("addHarvest")}</span>
             </Link>
           </div>
         ) : (
@@ -486,11 +491,11 @@ export default function FarmerDashboardPage() {
                         {product.name}
                       </Link>
                       <p className="text-xs text-[#526358] mt-0.5 truncate">
-                        {product.quantity} {unitSuffix} left • ₹
+                        {product.quantity} {unitSuffix} {t("leftLabel")} • ₹
                         {Math.round(Number(product.price))}/{product.unit}
                       </p>
                       <span className="bg-[#FEF3C7] text-[#92400E] text-[11px] font-semibold px-2.5 py-0.5 rounded-md inline-block mt-1.5">
-                        Picked 6:00 AM
+                        {t("pickedMorning")}
                       </span>
                     </div>
                   </div>

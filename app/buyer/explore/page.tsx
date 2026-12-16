@@ -36,12 +36,11 @@ import { EmeraldTopographicBackdrop } from "@/components/shared/EmeraldTopograph
 import SafeFarmerMap from "@/components/map/DynamicFarmerMap";
 import { DEMO_PRODUCTS, DEMO_FARMERS } from "@/data/demo";
 import { PRODUCT_CATEGORIES } from "@/data/categories";
-import { useLanguageStore } from "@/store/languageStore";
+import { useTranslation } from "@/store/languageStore";
 import { useCartStore } from "@/store/cartStore";
 import { useWishlistStore } from "@/store/wishlistStore";
 import { calculateDistance, cn } from "@/lib/utils";
 import { useLocationStore } from "@/store/locationStore";
-import { useMounted } from "@/lib/useMounted";
 import type { Product } from "@/types/product";
 import type { Farmer } from "@/types/farmer";
 
@@ -60,8 +59,7 @@ const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>
 
 function ExploreContent() {
   const searchParams = useSearchParams();
-  const mounted = useMounted();
-  const { t } = useLanguageStore();
+  const { t, mounted } = useTranslation();
   const selectedLocation = useLocationStore((s) => s.selectedLocation);
   const cartItems = useCartStore((s) => s.items);
   const addItem = useCartStore((s) => s.addItem);
@@ -284,11 +282,11 @@ function ExploreContent() {
               </Link>
               <div className="min-w-0">
                 <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white leading-tight truncate">
-                  Explore Produce
+                  {t("exploreProduce")}
                 </h1>
                 <p className="text-xs font-medium text-white/85 flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#86EFAC]" aria-hidden="true" />
-                  Fresh Today
+                  {t("freshToday")}
                 </p>
               </div>
             </div>
@@ -302,12 +300,12 @@ function ExploreContent() {
               {mapView ? (
                 <>
                   <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Grid View</span>
+                  <span>{t("gridView")}</span>
                 </>
               ) : (
                 <>
                   <Map className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{mounted ? t("mapView") : "Map View"}</span>
+                  <span>{t("mapView")}</span>
                 </>
               )}
             </button>
@@ -369,7 +367,7 @@ function ExploreContent() {
             className="mx-4 lg:mx-8 mt-4 bg-white border border-[#E5ECE7] rounded-2xl p-4 shadow-sm space-y-3"
           >
             <div className="flex items-center justify-between">
-              <h2 className="font-bold text-[#122B1D] text-sm">Max Price Filter</h2>
+              <h2 className="font-bold text-[#122B1D] text-sm">{t("maxPriceFilter")}</h2>
               {hasActiveFilters && (
                 <button
                   type="button"
@@ -394,7 +392,7 @@ function ExploreContent() {
                       : "bg-[#F8FAF8] border-[#DCE5DF] text-[#122B1D] hover:border-[#1B5E20]"
                   )}
                 >
-                  Under ₹{price}
+                  {t("underPrice")} ₹{price}
                 </button>
               ))}
             </div>
@@ -486,7 +484,7 @@ function ExploreContent() {
               </SelectContent>
             </Select>
             <span className="text-xs sm:text-sm text-[#526358] truncate">
-              • {filtered.length} fresh products
+              • {filtered.length} {t("freshProductsCount")}
             </span>
           </div>
 
@@ -494,7 +492,7 @@ function ExploreContent() {
             href="/buyer/farmers?view=map"
             className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-[#1B5E20] hover:underline flex-shrink-0"
           >
-            Full Farm Directory →
+            {t("fullFarmDirectory")} →
           </Link>
         </div>
 
@@ -509,13 +507,13 @@ function ExploreContent() {
             />
             <div className="flex items-center justify-between">
               <p className="text-xs font-semibold text-[#526358]">
-                Showing {farmers.length} nearby farms supplying today&apos;s harvests
+                {farmers.length} {t("farmsFound")}
               </p>
               <Link
                 href="/buyer/farmers?view=map"
                 className="text-xs font-bold text-[#1B5E20] hover:underline"
               >
-                Open Full Farmer Map →
+                {t("openFullFarmerMap")} →
               </Link>
             </div>
           </div>
@@ -527,10 +525,10 @@ function ExploreContent() {
           <div className="px-4 lg:px-8 mt-6">
             <EmptyState
               icon={<Search className="w-8 h-8" />}
-              title="No produce found"
-              description="Try clearing your filters or searching for another crop."
+              title={t("noProduceFound")}
+              description={t("noProduceFoundDesc")}
               action={{
-                label: mounted ? t("clearFilters") : "Clear Filters",
+                label: t("clearFilters"),
                 onClick: clearFilters,
               }}
             />
@@ -574,7 +572,7 @@ function ExploreContent() {
                     </Link>
 
                     <span className="absolute top-2 left-2 inline-flex items-center gap-0.5 bg-white/95 text-[#1B5E20] text-[10px] font-semibold px-2 py-0.5 rounded-full shadow-xs">
-                      ✓ Harvested Today
+                      ✓ {t("harvestedToday")}
                     </span>
 
                     <button
@@ -626,7 +624,7 @@ function ExploreContent() {
                           className="inline-flex items-center gap-0.5 rounded-full bg-[#388E3C] hover:bg-[#2E7D32] text-white text-xs font-semibold px-3 py-1.5 shadow-xs transition-colors flex-shrink-0"
                         >
                           <Plus className="w-3 h-3" aria-hidden="true" />
-                          Add
+                          {t("addShort")}
                         </button>
                       ) : (
                         <div className="inline-flex items-center gap-1.5 rounded-full bg-[#388E3C] text-white px-2.5 py-1 text-xs font-bold shadow-xs flex-shrink-0">

@@ -8,7 +8,7 @@ import { Menu, X, ShoppingCart, User, Search, MapPin, LogOut } from "lucide-reac
 import { Button } from "@/components/ui/button";
 import { useCartStore } from "@/store/cartStore";
 import { useAuthStore } from "@/store/authStore";
-import { useLanguageStore } from "@/store/languageStore";
+import { useTranslation } from "@/store/languageStore";
 import { useLocationStore } from "@/store/locationStore";
 import { useMounted } from "@/lib/useMounted";
 import LanguageSwitcher from "@/components/shared/LanguageSwitcher";
@@ -28,7 +28,7 @@ export default function Navbar() {
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const selectedLocation = useLocationStore((s) => s.selectedLocation);
-  const { t } = useLanguageStore();
+  const { t } = useTranslation();
 
   const activeUser = mounted ? user : null;
   const activeCartCount = mounted ? cartCount : 0;
@@ -84,7 +84,7 @@ export default function Navbar() {
                   FarmConnect
                 </span>
                 <span className="text-[9px] sm:text-[10px] text-brand-green font-semibold tracking-wide uppercase mt-0.5 whitespace-nowrap">
-                  Local Farm Market
+                  {t("localFarmMarket")}
                 </span>
               </div>
             </Link>
@@ -97,7 +97,7 @@ export default function Navbar() {
             >
               <MapPin className="w-3.5 h-3.5 text-brand-green" aria-hidden="true" />
               <span>
-                Near: <strong className="text-slate-900 font-semibold">{activeLocation}</strong>
+                {t("nearLabel")} <strong className="text-slate-900 font-semibold">{activeLocation}</strong>
               </span>
             </Link>
           </div>
@@ -109,7 +109,7 @@ export default function Navbar() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={mounted ? t("searchPlaceholder") : "Search fresh vegetables, fruits, grains..."}
+              placeholder={t("searchPlaceholder")}
               aria-label="Search produce"
               className="w-full h-10 pl-10 pr-4 text-xs xl:text-sm bg-slate-50 hover:bg-slate-100/70 focus:bg-white border border-slate-200 rounded-full focus:outline-none focus:ring-2 focus:ring-brand-green/25 focus:border-brand-green transition-all text-slate-800 placeholder:text-slate-400"
             />

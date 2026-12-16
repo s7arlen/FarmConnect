@@ -19,6 +19,7 @@ import {
 import { cn, findActiveNavHref, getInitials } from "@/lib/utils";
 import { useAuthStore } from "@/store/authStore";
 import { useCartStore } from "@/store/cartStore";
+import { useTranslation } from "@/store/languageStore";
 import { useMounted } from "@/lib/useMounted";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { toast } from "sonner";
@@ -30,20 +31,15 @@ import { BrandLogo } from "@/components/shared/BrandLogo";
 import { PageTransition } from "@/components/motion/MotionPrimitives";
 
 const SIDEBAR_LINKS = [
-  { href: "/buyer/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/buyer/explore", label: "Explore Produce", icon: Search },
-  { href: "/buyer/farmers", label: "Nearby Farmers", icon: Users },
-  { href: "/buyer/orders", label: "My Orders", icon: ClipboardList },
-  { href: "/buyer/wishlist", label: "Wishlist", icon: Heart },
-  { href: "/buyer/bulk", label: "Bulk Buying", icon: Boxes },
-  { href: "/buyer/profile", label: "Profile", icon: User },
-  { href: "/buyer/settings", label: "Settings", icon: Settings },
+  { href: "/buyer/dashboard", labelKey: "dashboard" as const, icon: LayoutDashboard },
+  { href: "/buyer/explore", labelKey: "exploreProduce" as const, icon: Search },
+  { href: "/buyer/farmers", labelKey: "nearbyFarmersNav" as const, icon: Users },
+  { href: "/buyer/orders", labelKey: "myOrders" as const, icon: ClipboardList },
+  { href: "/buyer/wishlist", labelKey: "wishlist" as const, icon: Heart },
+  { href: "/buyer/bulk", labelKey: "bulkBuying" as const, icon: Boxes },
+  { href: "/buyer/profile", labelKey: "profile" as const, icon: User },
+  { href: "/buyer/settings", labelKey: "settings" as const, icon: Settings },
 ];
-
-const EXTRA_PAGE_TITLES: Record<string, string> = {
-  "/buyer/cart": "My Cart",
-  "/buyer/checkout": "Checkout",
-};
 
 export default function BuyerLayout({ children }: { children: React.ReactNode }) {
   const rawPathname = usePathname();
@@ -53,7 +49,14 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const cartCount = useCartStore((s) => s.getTotalItems());
+  const { t } = useTranslation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const translatedSidebarLinks = SIDEBAR_LINKS.map((l) => ({
+    href: l.href,
+    label: t(l.labelKey),
+    icon: l.icon,
+  }));
 
   const activeUser = mounted ? user : null;
   const activeCartCount = mounted ? cartCount : 0;
@@ -88,11 +91,11 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
   }
 
   const mobileNavItems: MobileNavItem[] = [
-    { href: activeUser ? "/buyer/dashboard" : "/?guest=1", label: "Home", icon: Home, exact: true },
-    { href: "/buyer/explore", label: "Explore", icon: Search },
+    { href: activeUser ? "/buyer/dashboard" : "/?guest=1", label: t("home"), icon: Home, exact: true },
+    { href: "/buyer/explore", label: t("explore"), icon: Search },
     {
       href: "/buyer/cart",
-      label: "Cart",
+      label: t("cart"),
       icon: ShoppingCart,
       badge: activeCartCount,
       badgeClassName: isCartPage ? "bg-[#F59E0B] text-white" : undefined,
@@ -100,7 +103,7 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
     },
     {
       href: activeUser ? "/buyer/orders" : "/login?from=%2Fbuyer%2Forders",
-      label: "Orders",
+      label: t("orders"),
       icon: ClipboardList,
     },
     {
@@ -113,19 +116,23 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
           ? "/bulk-buyer/dashboard"
           : "/buyer/profile"
         : "/login",
-      label: activeUser ? "Profile" : "Sign In",
+      label: activeUser ? t("profile") : t("signIn"),
       icon: User,
     },
   ];
 
   const activeHref = findActiveNavHref(
     pathname,
-    SIDEBAR_LINKS.map((l) => l.href)
+    translatedSidebarLinks.map((l) => l.href)
   );
-  const currentLink = SIDEBAR_LINKS.find((l) => l.href === activeHref);
+  const currentLink = translatedSidebarLinks.find((l) => l.href === activeHref);
+  const extraPageTitles: Record<string, string> = {
+    "/buyer/cart": t("myCart"),
+    "/buyer/checkout": t("checkout"),
+  };
   const headerTitle =
     currentLink?.label ||
-    EXTRA_PAGE_TITLES[pathname] ||
+    extraPageTitles[pathname] ||
     (pathname.startsWith("/buyer/products/") ? "Product Details" : "FarmConnect");
 
   const brandHref = activeUser ? "/buyer/dashboard" : "/?guest=1";
@@ -145,7 +152,7 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
             <div className="min-w-0">
               <span className="font-bold text-base text-brand-text block leading-none">FarmConnect</span>
               <span className="text-[10px] text-brand-green font-semibold tracking-wide uppercase whitespace-nowrap block mt-0.5">
-                Direct Marketplace
+                {t("directMarketplace")}
               </span>
             </div>
           </Link>
@@ -153,7 +160,7 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
         </div>
 
         <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto" aria-label="Buyer navigation">
-          {SIDEBAR_LINKS.map((link) => {
+          {translatedSidebarLinks.map((link) => {
             const Icon = link.icon;
             const active = activeHref === link.href;
             return (
@@ -183,7 +190,7 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
           >
             <span className="flex items-center gap-2">
               <ShoppingCart className="w-4 h-4" aria-hidden="true" />
-              My Cart
+              {t("myCart")}
             </span>
             <span className="px-2 py-0.5 rounded-full bg-brand-green text-white text-xs font-bold">
               {activeCartCount}
@@ -214,7 +221,7 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
                 className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-brand-muted hover:bg-red-50 hover:text-brand-error w-full transition-colors"
               >
                 <LogOut className="w-4 h-4" aria-hidden="true" />
-                Logout
+                {t("logout")}
               </button>
             </>
           ) : (
@@ -223,7 +230,7 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
               className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium bg-brand-green text-white hover:bg-brand-dark w-full transition-colors"
             >
               <User className="w-4 h-4" aria-hidden="true" />
-              Sign In
+              {t("signIn")}
             </Link>
           )}
         </div>
@@ -233,8 +240,8 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
       <PortalDrawer
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
-        title="Buyer Menu"
-        links={SIDEBAR_LINKS}
+        title={t("buyerMenu")}
+        links={translatedSidebarLinks}
         activeHref={activeHref}
         user={activeUser}
         onLogout={handleLogout}
@@ -248,7 +255,7 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
             >
               <span className="flex items-center gap-2">
                 <ShoppingCart className="w-4 h-4" aria-hidden="true" />
-                My Cart
+                {t("myCart")}
               </span>
               <span className="px-2 py-0.5 rounded-full bg-brand-green text-white text-xs font-bold">
                 {activeCartCount}

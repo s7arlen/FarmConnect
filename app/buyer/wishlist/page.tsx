@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import ProductCard from "@/components/products/ProductCard";
 import EmptyState from "@/components/shared/EmptyState";
 import { useWishlistStore } from "@/store/wishlistStore";
-import { useMounted } from "@/lib/useMounted";
+import { useTranslation } from "@/store/languageStore";
 import {
   Dialog,
   DialogContent,
@@ -18,7 +18,7 @@ import {
 import { toast } from "sonner";
 
 export default function WishlistPage() {
-  const mounted = useMounted();
+  const { t, mounted } = useTranslation();
   const { items, clearWishlist } = useWishlistStore();
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -28,9 +28,9 @@ export default function WishlistPage() {
     <div className="p-4 md:p-8 max-w-6xl mx-auto">
       <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-brand-text mb-1">My Wishlist</h1>
+          <h1 className="text-2xl font-bold text-brand-text mb-1">{t("myWishlist")}</h1>
           <p className="text-brand-muted text-sm">
-            {activeItems.length} {activeItems.length === 1 ? "item" : "items"} saved for later
+            {activeItems.length} {activeItems.length === 1 ? t("itemLabel") : t("itemsLabel")} {t("savedForLater")}
           </p>
         </div>
 
@@ -43,7 +43,7 @@ export default function WishlistPage() {
             className="text-brand-muted hover:text-red-500 gap-1.5"
           >
             <Trash2 className="w-4 h-4" aria-hidden="true" />
-            Clear All
+            {t("clearAll")}
           </Button>
         )}
       </div>
@@ -51,9 +51,9 @@ export default function WishlistPage() {
       {activeItems.length === 0 ? (
         <EmptyState
           icon={<Heart className="w-8 h-8" />}
-          title="Nothing saved yet"
-          description="Save your favourite farm produce to quickly find and order them."
-          action={{ label: "Browse Produce", href: "/buyer/explore" }}
+          title={t("nothingSavedYet")}
+          description={t("saveFavouriteProduce")}
+          action={{ label: t("browseProduce"), href: "/buyer/explore" }}
         />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -66,14 +66,14 @@ export default function WishlistPage() {
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Clear Wishlist?</DialogTitle>
+            <DialogTitle>{t("clearWishlistTitle")}</DialogTitle>
             <DialogDescription>
               This will remove all {activeItems.length} saved items from your wishlist.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" onClick={() => setConfirmOpen(false)}>
-              Cancel
+              {t("cancelLabel")}
             </Button>
             <Button
               type="button"
@@ -84,7 +84,7 @@ export default function WishlistPage() {
                 toast.success("Wishlist cleared");
               }}
             >
-              Clear All
+              {t("clearAll")}
             </Button>
           </DialogFooter>
         </DialogContent>

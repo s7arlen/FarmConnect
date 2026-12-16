@@ -9,6 +9,7 @@ import MobileBottomNav, { type MobileNavItem } from "@/components/app/MobileBott
 import { PageTransition } from "@/components/motion/MotionPrimitives";
 import { useAuthStore } from "@/store/authStore";
 import { useCartStore } from "@/store/cartStore";
+import { useTranslation } from "@/store/languageStore";
 import { useMounted } from "@/lib/useMounted";
 import { cn } from "@/lib/utils";
 import { Home, Search, ShoppingCart, ClipboardList, User, LayoutDashboard } from "lucide-react";
@@ -22,6 +23,7 @@ export default function MarketingLayout({
   const mounted = useMounted();
   const user = useAuthStore((s) => s.user);
   const cartCount = useCartStore((s) => s.getTotalItems());
+  const { t } = useTranslation();
 
   const activeUser = mounted ? user : null;
   const activeCartCount = mounted ? cartCount : 0;
@@ -41,25 +43,25 @@ export default function MarketingLayout({
 
   const mobileNavItems: MobileNavItem[] = isBuyerOrGuest
     ? [
-        { href: "/", label: "Home", icon: Home, exact: true },
-        { href: "/buyer/explore", label: "Explore", icon: Search },
-        { href: "/buyer/cart", label: "Cart", icon: ShoppingCart, badge: activeCartCount, showZeroBadge: true },
+        { href: "/", label: t("home"), icon: Home, exact: true },
+        { href: "/buyer/explore", label: t("explore"), icon: Search },
+        { href: "/buyer/cart", label: t("cart"), icon: ShoppingCart, badge: activeCartCount, showZeroBadge: true },
         {
           href: activeUser ? "/buyer/orders" : "/login?from=%2Fbuyer%2Forders",
-          label: "Orders",
+          label: t("orders"),
           icon: ClipboardList,
         },
         {
           href: activeUser ? dashboardHref : "/login",
-          label: activeUser ? "Profile" : "Sign In",
+          label: activeUser ? t("profile") : t("signIn"),
           icon: User,
         },
       ]
     : [
-        { href: "/", label: "Home", icon: Home, exact: true },
-        { href: "/buyer/explore", label: "Explore", icon: Search },
-        { href: "/farmers", label: "Farmers", icon: User },
-        { href: dashboardHref, label: "Dashboard", icon: LayoutDashboard },
+        { href: "/", label: t("home"), icon: Home, exact: true },
+        { href: "/buyer/explore", label: t("explore"), icon: Search },
+        { href: "/farmers", label: t("farmers"), icon: User },
+        { href: dashboardHref, label: t("dashboard"), icon: LayoutDashboard },
       ];
 
   return (

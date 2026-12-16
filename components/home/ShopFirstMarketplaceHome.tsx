@@ -23,11 +23,13 @@ import {
 import ShopFirstHeader from "@/components/home/ShopFirstHeader";
 import ShopFirstProductCard from "@/components/home/ShopFirstProductCard";
 import InstallButton from "@/components/pwa/InstallButton";
+import LanguageSwitcher from "@/components/shared/LanguageSwitcher";
 import { BrandLogo } from "@/components/shared/BrandLogo";
 import { EmeraldTopographicBackdrop } from "@/components/shared/EmeraldTopographicBackdrop";
 import { DEMO_PRODUCTS } from "@/data/demo";
 import { useAuthStore } from "@/store/authStore";
 import { useCartStore } from "@/store/cartStore";
+import { useTranslation } from "@/store/languageStore";
 import { FARM_CLUSTER_LOCATIONS, useLocationStore } from "@/store/locationStore";
 import { useMounted } from "@/lib/useMounted";
 import { calculateDistance, cn } from "@/lib/utils";
@@ -90,6 +92,15 @@ export default function ShopFirstMarketplaceHome() {
   const cartItems = useCartStore((s) => s.items);
   const selectedLocation = useLocationStore((s) => s.selectedLocation);
   const setLocation = useLocationStore((s) => s.setLocation);
+  const { t } = useTranslation();
+
+  const categoryLabelMap: Record<Exclude<CategoryTabId, "all">, string> = {
+    vegetables: t("vegetables"),
+    fruits: t("fruits"),
+    grains: t("grainsShort"),
+    spices: t("spices"),
+    dairy: t("dairyShort"),
+  };
 
   const activeUser = mounted ? user : null;
   const activeLocation = mounted ? selectedLocation : FARM_CLUSTER_LOCATIONS[0];
@@ -246,7 +257,7 @@ export default function ShopFirstMarketplaceHome() {
                   FarmConnect
                 </span>
                 <span className="text-[9.5px] font-bold tracking-wider uppercase text-[#526358] mt-1 leading-none">
-                  Local Farm Market
+                  {t("localFarmMarket")}
                 </span>
               </div>
             </Link>
@@ -264,8 +275,8 @@ export default function ShopFirstMarketplaceHome() {
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search fresh vegetables, fruits, grains..."
-                aria-label="Search fresh vegetables, fruits, grains"
+                placeholder={t("searchPlaceholder")}
+                aria-label={t("searchPlaceholder")}
                 className="w-full rounded-full bg-[#F8FAF8] border border-[#DCE5DF] pl-10 pr-8 py-2 text-sm text-[#122B1D] placeholder:text-[#6B7C72] focus:bg-white focus:border-[#1B5E20] focus:outline-none transition-colors"
               />
               {searchQuery && (
@@ -290,27 +301,28 @@ export default function ShopFirstMarketplaceHome() {
               href="/buyer/explore"
               className="text-sm font-medium text-[#122B1D] hover:text-[#1B5E20] transition-colors whitespace-nowrap"
             >
-              Explore
+              {t("explore")}
             </Link>
             <Link
               href="/farmers"
               className="text-sm font-medium text-[#122B1D] hover:text-[#1B5E20] transition-colors whitespace-nowrap"
             >
-              Farmers
+              {t("farmers")}
             </Link>
             <Link
               href="/how-it-works"
               className="text-sm font-medium text-[#122B1D] hover:text-[#1B5E20] transition-colors whitespace-nowrap"
             >
-              How It Works
+              {t("howItWorks")}
             </Link>
           </nav>
 
           {/* Right Auth & Cart Actions */}
           <div className="flex items-center gap-2.5 xl:gap-3 flex-shrink-0">
+            <LanguageSwitcher variant="pill" compact />
             <InstallButton
               variant="light"
-              label="Install"
+              label={t("installLabel")}
               className="rounded-full h-9 px-3.5 bg-[#E8F3EA] hover:bg-[#DCEEE0] text-[#1B5E20] border border-[#1B5E20]/15 shadow-none"
             />
             {activeUser ? (
@@ -319,7 +331,7 @@ export default function ShopFirstMarketplaceHome() {
                   href={dashboardHref}
                   className="rounded-full bg-[#1B5E20] hover:bg-[#144718] text-white text-sm font-semibold px-4 py-2 transition-colors whitespace-nowrap"
                 >
-                  Dashboard
+                  {t("dashboard")}
                 </Link>
                 <button
                   type="button"
@@ -337,13 +349,13 @@ export default function ShopFirstMarketplaceHome() {
                   href="/login"
                   className="text-sm font-medium text-[#122B1D] hover:text-[#1B5E20] px-2 py-1.5 transition-colors whitespace-nowrap"
                 >
-                  Log in
+                  {t("login")}
                 </Link>
                 <Link
                   href="/register"
                   className="rounded-full bg-[#1B5E20] hover:bg-[#144718] text-white text-sm font-semibold px-5 py-2 transition-colors whitespace-nowrap shadow-xs"
                 >
-                  Register
+                  {t("register")}
                 </Link>
               </>
             )}
@@ -380,13 +392,13 @@ export default function ShopFirstMarketplaceHome() {
                 className="w-3.5 h-3.5 text-[#1B5E20] flex-shrink-0"
                 aria-hidden="true"
               />
-              <span className="text-[#526358] flex-shrink-0">Near:</span>
+              <span className="text-[#526358] flex-shrink-0">{t("nearLabel")}</span>
               <span className="font-semibold text-[#122B1D] truncate">
                 {activeLocation.name} • {activeLocation.distance}
               </span>
             </div>
             <span className="inline-flex items-center gap-0.5 text-[#1B5E20] font-semibold flex-shrink-0">
-              <span>Change</span>
+              <span>{t("changeLabel")}</span>
               <ChevronDown
                 className={cn(
                   "w-3.5 h-3.5 transition-transform duration-150",
@@ -411,7 +423,7 @@ export default function ShopFirstMarketplaceHome() {
               >
                 <div className="px-2.5 py-1.5 mb-1 border-b border-gray-100 flex items-center justify-between">
                   <span className="text-xs font-bold text-[#1B5E20]">
-                    Nearby Farm Clusters
+                    {t("nearbyFarmClusters")}
                   </span>
                   <span className="text-[10px] text-[#526358]">Karnataka</span>
                 </div>
@@ -465,24 +477,23 @@ export default function ShopFirstMarketplaceHome() {
             <div className="relative z-10 flex flex-col">
               <span className="bg-[#F59E0B] text-[#122B1D] text-[11px] sm:text-xs font-bold uppercase tracking-wider px-3.5 py-1 rounded-full inline-flex items-center gap-1.5 w-fit shadow-xs">
                 <Sun className="w-3.5 h-3.5" aria-hidden="true" />
-                MORNING HARVEST • PICKED AT DAWN
+                {t("morningHarvestBadge")}
               </span>
 
               <h1 className="text-3xl sm:text-4xl lg:text-[44px] font-bold text-white leading-[1.12] tracking-tight mt-4">
-                Fresh Produce Direct from Local Farms
+                {t("heroTitle")}
               </h1>
 
               <p className="text-white/90 text-sm sm:text-base leading-relaxed mt-3.5 max-w-md">
-                Hand-picked at daybreak by local growers near{" "}
-                {activeLocation.shortName}, delivered to your doorstep within
-                hours. 100% direct, zero commission.
+                {t("heroSubtitlePrefix")} {activeLocation.shortName},{" "}
+                {t("heroSubtitleSuffix")}
               </p>
 
               <Link
                 href="/buyer/explore"
                 className="mt-6 bg-white hover:bg-[#F3F9F4] text-[#122B1D] font-semibold text-sm px-6 py-3 rounded-full inline-flex items-center gap-2 w-fit shadow-sm transition-colors"
               >
-                <span>Explore Harvest</span>
+                <span>{t("exploreHarvest")}</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </Link>
             </div>
@@ -531,7 +542,7 @@ export default function ShopFirstMarketplaceHome() {
                   )}
                   aria-hidden="true"
                 />
-                <span>{tab.label}</span>
+                <span>{categoryLabelMap[tab.id] || tab.label}</span>
               </button>
             );
           })}
@@ -542,11 +553,11 @@ export default function ShopFirstMarketplaceHome() {
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <h2 className="text-xl font-bold text-[#122B1D] tracking-tight truncate">
-                Fresh Produce Near You
+                {t("freshProduceNearYou")}
               </h2>
               {activeCategory === "all" && (
                 <span className="text-[11px] font-semibold text-[#1B5E20] bg-[#E8F3EA] px-2.5 py-0.5 rounded-full">
-                  All
+                  {t("allLabel")}
                 </span>
               )}
             </div>
@@ -554,7 +565,7 @@ export default function ShopFirstMarketplaceHome() {
               href="/buyer/explore"
               className="text-sm font-semibold text-[#1B5E20] hover:underline inline-flex items-center gap-1 whitespace-nowrap flex-shrink-0"
             >
-              <span>See All</span>
+              <span>{t("seeAll")}</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
           </div>
@@ -572,10 +583,10 @@ export default function ShopFirstMarketplaceHome() {
           ) : (
             <div className="rounded-2xl bg-white border border-[#E5ECE7] p-8 text-center space-y-2.5 mt-4">
               <p className="text-sm font-semibold text-[#122B1D]">
-                No produce matches your current filter.
+                {t("noProduceMatchesFilter")}
               </p>
               <p className="text-xs text-[#526358]">
-                Try clearing your search or viewing all produce categories.
+                {t("tryClearingSearch")}
               </p>
               <button
                 type="button"
@@ -585,7 +596,7 @@ export default function ShopFirstMarketplaceHome() {
                 }}
                 className="inline-flex items-center justify-center rounded-full bg-[#1B5E20] text-white text-xs font-semibold px-4 py-2 hover:bg-[#144718] transition-colors cursor-pointer"
               >
-                Show All Produce
+                {t("showAllProduce")}
               </button>
             </div>
           )}
