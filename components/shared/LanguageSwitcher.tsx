@@ -21,7 +21,7 @@ const LANGUAGES: LanguageOption[] = [
 ];
 
 interface LanguageSwitcherProps {
-  variant?: "pill" | "navbar" | "dropdown";
+  variant?: "pill" | "navbar" | "dropdown" | "emerald";
   compact?: boolean;
   className?: string;
   scrolled?: boolean;
@@ -71,8 +71,10 @@ export default function LanguageSwitcher({
         onClick={() => setIsOpen((prev) => !prev)}
         className={cn(
           "inline-flex items-center rounded-full text-xs font-semibold transition-all duration-200 border flex-shrink-0 whitespace-nowrap",
-          compact ? "h-8 gap-1 px-2" : "gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5",
-          variant === "navbar" && isLightText
+          compact ? "h-8 gap-1 px-2.5" : "gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5",
+          variant === "emerald"
+            ? "bg-white/15 hover:bg-white/25 text-white border-white/25 backdrop-blur-sm"
+            : variant === "navbar" && isLightText
             ? "bg-white/10 hover:bg-white/20 text-white border-white/20 backdrop-blur-sm"
             : "bg-white hover:bg-brand-light text-brand-dark border-brand-border shadow-sm hover:border-brand-green/30"
         )}
@@ -83,7 +85,9 @@ export default function LanguageSwitcher({
         <Globe
           className={cn(
             "w-3.5 h-3.5 flex-shrink-0",
-            variant === "navbar" && isLightText ? "text-white" : "text-brand-green"
+            variant === "emerald" || (variant === "navbar" && isLightText)
+              ? "text-white"
+              : "text-brand-green"
           )}
           aria-hidden="true"
         />

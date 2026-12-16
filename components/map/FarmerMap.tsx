@@ -167,7 +167,13 @@ export default function FarmerMap({
     mapInstanceRef.current = map;
 
     return () => {
-      map.remove();
+      try {
+        map.stop();
+        map.off();
+        map.remove();
+      } catch {
+        // Ignore teardown errors if DOM node already detached
+      }
       mapInstanceRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -270,7 +276,11 @@ export default function FarmerMap({
       .map((f) => [f.latitude!, f.longitude!] as [number, number]);
 
     if (validCoords.length > 0 && !selectedFarmerId && !activeRadius) {
-      map.fitBounds(L.latLngBounds(validCoords), { padding: [50, 50], maxZoom: 13 });
+      map.fitBounds(L.latLngBounds(validCoords), {
+        padding: [50, 50],
+        maxZoom: 13,
+        animate: false,
+      });
     }
   }, [visibleFarmers, router, activeRadius, selectedFarmerId]);
 

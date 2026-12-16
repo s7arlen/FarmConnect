@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -61,8 +61,19 @@ export default function BuyerLayout({ children }: { children: React.ReactNode })
   const isCheckoutPage = pathname === "/buyer/checkout";
   const isOrderTrackingPage =
     pathname.startsWith("/buyer/orders/") && pathname !== "/buyer/orders";
-  const isShopFirstFlow = isCartPage || isCheckoutPage || isOrderTrackingPage;
+  const isRedesignedBuyerScreen =
+    pathname === "/buyer/dashboard" ||
+    pathname === "/buyer/explore" ||
+    pathname === "/buyer/profile";
+  const isShopFirstFlow =
+    isCartPage || isCheckoutPage || isOrderTrackingPage || isRedesignedBuyerScreen;
   const hideMobileBottomNav = isCheckoutPage || isOrderTrackingPage;
+
+  useEffect(() => {
+    const handleOpenMenu = () => setSidebarOpen(true);
+    window.addEventListener("farmconnect:open-buyer-menu", handleOpenMenu);
+    return () => window.removeEventListener("farmconnect:open-buyer-menu", handleOpenMenu);
+  }, []);
 
   async function handleLogout() {
     try {

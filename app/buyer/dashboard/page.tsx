@@ -1,27 +1,40 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   MapPin,
   ArrowRight,
   Search,
+  SlidersHorizontal,
   Boxes,
   Sprout,
-  ChevronRight,
+  Menu,
+  ShoppingCart,
+  Clock,
+  Heart,
+  BadgeCheck,
   Salad,
   Apple,
   Wheat,
   Leaf,
-  Carrot,
+  Milk,
+  Plus,
+  Minus,
 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import ProductCard from "@/components/products/ProductCard";
 import FarmerCard from "@/components/farmers/FarmerCard";
+import InstallButton from "@/components/pwa/InstallButton";
+import LanguageSwitcher from "@/components/shared/LanguageSwitcher";
+import { EmeraldTopographicBackdrop } from "@/components/shared/EmeraldTopographicBackdrop";
 import { useAuthStore } from "@/store/authStore";
 import { useLocationStore } from "@/store/locationStore";
+import { useCartStore } from "@/store/cartStore";
+import { useWishlistStore } from "@/store/wishlistStore";
 import { useMounted } from "@/lib/useMounted";
 import { DEMO_PRODUCTS, DEMO_FARMERS } from "@/data/demo";
 import { cn, getOrderStatusLabel } from "@/lib/utils";
@@ -30,20 +43,60 @@ import type { Farmer } from "@/types/farmer";
 import type { Order } from "@/types/order";
 
 const CATEGORY_SHORTCUTS = [
-  { name: "Vegetables", Icon: Salad, slug: "vegetables", color: "text-emerald-700 bg-emerald-50" },
-  { name: "Fruits", Icon: Apple, slug: "fruits", color: "text-rose-700 bg-rose-50" },
-  { name: "Grains", Icon: Wheat, slug: "grains", color: "text-amber-700 bg-amber-50" },
-  { name: "Leafy Greens", Icon: Leaf, slug: "leafy", color: "text-green-700 bg-green-50" },
-  { name: "Roots", Icon: Carrot, slug: "roots", color: "text-orange-700 bg-orange-50" },
+  {
+    name: "Vegetables",
+    Icon: Salad,
+    slug: "vegetables",
+    cardClass: "bg-[#E8F3EA] border-[#D4E7D8]",
+    iconClass: "text-[#1B5E20]",
+  },
+  {
+    name: "Fruits",
+    Icon: Apple,
+    slug: "fruits",
+    cardClass: "bg-[#FDF2F2] border-[#FADBD8]",
+    iconClass: "text-[#DC2626]",
+  },
+  {
+    name: "Grains",
+    Icon: Wheat,
+    slug: "grains",
+    cardClass: "bg-[#FEF9EC] border-[#FDE68A]",
+    iconClass: "text-[#B45309]",
+  },
+  {
+    name: "Leafy Greens",
+    Icon: Leaf,
+    slug: "leafy",
+    cardClass: "bg-[#E8F5EE] border-[#CBEAD7]",
+    iconClass: "text-[#15803D]",
+  },
+  {
+    name: "Dairy",
+    Icon: Milk,
+    slug: "dairy",
+    cardClass: "bg-[#F0F7FF] border-[#D6E8FF]",
+    iconClass: "text-[#1D4ED8]",
+  },
 ];
 
 export default function BuyerDashboardPage() {
+  const router = useRouter();
   const mounted = useMounted();
   const user = useAuthStore((s) => s.user);
   const selectedLocation = useLocationStore((s) => s.selectedLocation);
+  const cartItems = useCartStore((s) => s.items);
+  const addItem = useCartStore((s) => s.addItem);
+  const updateQuantity = useCartStore((s) => s.updateQuantity);
+  const removeItem = useCartStore((s) => s.removeItem);
+  const wishlistItems = useWishlistStore((s) => s.items);
+  const toggleWishlist = useWishlistStore((s) => s.toggleWishlist);
+
   const [products, setProducts] = useState<Product[]>(DEMO_PRODUCTS);
   const [farmers, setFarmers] = useState<Farmer[]>(DEMO_FARMERS);
   const [activeOrders, setActiveOrders] = useState<Order[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     let active = true;
@@ -73,13 +126,16 @@ export default function BuyerDashboardPage() {
           if (Array.isArray(data.orders)) {
             setActiveOrders(
               data.orders.filter(
-                (o: Order) => o.status !== "COMPLETED" && o.status !== "CANCELLED" && o.status !== "REJECTED"
+                (o: Order) =>
+                  o.status !== "COMPLETED" &&
+                  o.status !== "CANCELLED" &&
+                  o.status !== "REJECTED"
               )
             );
           }
         }
       } catch {
-        // Keep demo fallback products/farmers on transient network failures
+        // Keep seeded fallback catalog on network error
       }
     }
     loadDashboard();
@@ -89,201 +145,506 @@ export default function BuyerDashboardPage() {
   }, []);
 
   const activeUser = mounted ? user : null;
-  const name = activeUser?.name?.split(" ")[0] || "Friend";
+  const displayName = activeUser?.name?.trim() || "Friend";
   const greeting = (() => {
-    if (!mounted) return "Welcome";
+    if (!mounted) return "Good morning";
     const hour = new Date().getHours();
     return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   })();
   const locationLabel = mounted ? selectedLocation.name : "Bantwal, Dakshina Kannada";
+  const cartCount = mounted
+    ? cartItems.reduce((sum, entry) => sum + entry.quantity, 0)
+    : 0;
   const bulkHref =
     activeUser?.role === "BULK_BUYER" ? "/bulk-buyer/requirements/create" : "/buyer/bulk";
 
+  const featuredProduct = useMemo(() => {
+    const onion = products.find((p) => p.name.toLowerCase().includes("onion"));
+    return onion || products[0];
+  }, [products]);
+
+  const secondaryProducts = useMemo(() => {
+    if (!featuredProduct) return [];
+    return products.filter((p) => p.id !== featuredProduct.id).slice(0, 4);
+  }, [products, featuredProduct]);
+
+  function getQty(productId: string) {
+    if (!mounted) return 0;
+    return cartItems.find((i) => i.product.id === productId)?.quantity ?? 0;
+  }
+
+  function isWishlisted(productId: string) {
+    if (!mounted) return false;
+    return wishlistItems.some((item) => item.id === productId);
+  }
+
+  function handleSearchSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = searchQuery.trim();
+    router.push(
+      trimmed ? `/buyer/explore?search=${encodeURIComponent(trimmed)}` : "/buyer/explore"
+    );
+  }
+
+  function handleStepperDecrement(productId: string, currentQty: number) {
+    if (currentQty <= 1) {
+      removeItem(productId);
+    } else {
+      updateQuantity(productId, currentQty - 1);
+    }
+  }
+
+  const featuredQty = featuredProduct ? getQty(featuredProduct.id) : 0;
+  const featuredWishlisted = featuredProduct ? isWishlisted(featuredProduct.id) : false;
+
   return (
-    <div className="p-4 md:p-8 max-w-7xl mx-auto">
-      {/* App Header Greeting & Location */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="flex items-center justify-between mb-5 flex-wrap gap-2"
-      >
-        <div>
-          <p className="text-xs font-semibold text-brand-muted tracking-tight">{greeting},</p>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-brand-dark tracking-tight">
-            {name}
-          </h1>
-        </div>
+    <div className="min-h-full bg-[#F8FAF8] pb-24 lg:pb-12">
+      <div className="w-full max-w-[440px] mx-auto lg:max-w-6xl">
+        {/* Topographic Deep-Emerald Header */}
+        <header className="relative w-full bg-[#1B5E20] text-white overflow-hidden px-4 lg:px-8 pt-[max(env(safe-area-inset-top),0.85rem)] pb-11 lg:rounded-b-3xl shadow-sm">
+          <EmeraldTopographicBackdrop idPrefix="buyer-dash" />
 
-        <Link
-          href="/buyer/farmers?view=map"
-          className="flex items-center gap-1.5 bg-white border border-brand-border hover:border-brand-green/50 px-3 py-1.5 rounded-full shadow-sm transition-colors"
-        >
-          <MapPin className="w-3.5 h-3.5 text-brand-green flex-shrink-0" aria-hidden="true" />
-          <span className="text-xs font-bold text-brand-dark">{locationLabel}</span>
-          <span className="text-[10px] text-brand-muted font-medium">(Explore Map)</span>
-        </Link>
-      </motion.div>
-
-      {/* Quick App Search Bar */}
-      <Link href="/buyer/explore" className="block mb-6 group">
-        <div className="flex items-center gap-3 bg-white border border-brand-border group-hover:border-brand-green/60 rounded-2xl px-4 py-3.5 shadow-sm transition-all">
-          <Search className="w-4 h-4 text-brand-green stroke-[2.2]" aria-hidden="true" />
-          <span className="text-brand-muted text-sm font-medium">
-            Search fresh vegetables, fruits, grains...
-          </span>
-        </div>
-      </Link>
-
-      {/* Active Order Banner */}
-      {activeOrders.length > 0 && (
-        <div className="mb-6">
-          <Link href={`/buyer/orders/${activeOrders[0].id}`} className="block">
-            <div className="bg-gradient-to-r from-brand-dark to-brand-green text-white rounded-2xl p-4 shadow-sm flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" aria-hidden="true" />
-                  <span className="text-xs font-bold uppercase tracking-wider text-brand-light">
-                    Active Order in Progress
-                  </span>
-                </div>
-                <p className="text-sm font-bold truncate">
-                  {activeOrders[0].farmName || "Local Farm"}
-                  {activeOrders[0].items?.length ? ` • ${activeOrders[0].items.length} item(s)` : ""}
-                </p>
-                <p className="text-xs text-white/85 mt-0.5">
-                  Status: {getOrderStatusLabel(activeOrders[0].status)}
-                </p>
-              </div>
-              <ChevronRight className="w-5 h-5 text-white/80 flex-shrink-0" aria-hidden="true" />
-            </div>
-          </Link>
-        </div>
-      )}
-
-      {/* Category Shortcuts */}
-      <section className="mb-8">
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-base font-extrabold text-brand-dark">Categories</h2>
-          <Link href="/buyer/explore" className="text-xs font-bold text-brand-green hover:underline">
-            See All
-          </Link>
-        </div>
-
-        <div className="flex gap-2.5 overflow-x-auto no-scrollbar sm:grid sm:grid-cols-5 sm:gap-4 pb-1">
-          {CATEGORY_SHORTCUTS.map((cat) => {
-            const Icon = cat.Icon;
-            return (
-              <Link
-                key={cat.slug}
-                href={`/buyer/explore?category=${cat.slug}`}
-                className="flex flex-col items-center justify-center p-2.5 sm:p-3 bg-white rounded-2xl border border-brand-border/80 hover:border-brand-green/50 hover:bg-brand-light/20 transition-all text-center group shadow-sm select-none flex-1 min-w-[76px] sm:min-w-0"
+          {/* Row 1: Menu + White Logo Badge | Install + Language + Cart */}
+          <div className="relative z-10 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new Event("farmconnect:open-buyer-menu"))}
+                aria-label="Open navigation menu"
+                className="lg:hidden w-9 h-9 -ml-1 rounded-full hover:bg-white/15 flex items-center justify-center text-white transition-colors"
               >
-                <div
+                <Menu className="w-5 h-5 stroke-[2.2]" aria-hidden="true" />
+              </button>
+
+              <Link
+                href="/buyer/dashboard"
+                aria-label="FarmConnect Buyer Home"
+                className="w-10 h-10 rounded-full bg-white shadow-sm flex items-center justify-center p-1 overflow-hidden flex-shrink-0"
+              >
+                <Image
+                  src="/icons/leaf-pin-white.png"
+                  alt="FarmConnect"
+                  width={36}
+                  height={36}
+                  priority
+                  className="w-full h-full object-contain"
+                />
+              </Link>
+            </div>
+
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <InstallButton
+                iconOnly
+                variant="dark"
+                className="bg-transparent hover:bg-white/15 border-0 shadow-none text-white"
+              />
+              <LanguageSwitcher variant="emerald" compact />
+              <Link
+                href="/buyer/cart"
+                aria-label="View shopping cart"
+                className="relative w-9 h-9 rounded-full hover:bg-white/15 flex items-center justify-center text-white transition-colors"
+              >
+                <ShoppingCart className="w-5 h-5" aria-hidden="true" />
+                <span
+                  className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-[#F59E0B] ring-2 ring-[#1B5E20]"
+                  aria-hidden="true"
+                />
+                {cartCount > 0 && (
+                  <span className="sr-only">{cartCount} items in cart</span>
+                )}
+              </Link>
+            </div>
+          </div>
+
+          {/* Row 2: Greeting + Name & Location Map Pill */}
+          <div className="relative z-10 mt-4 flex items-end justify-between gap-2.5 flex-wrap">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-white/85">{greeting},</p>
+              <h1 className="text-2xl sm:text-[26px] font-extrabold text-white tracking-tight leading-tight truncate">
+                {displayName}
+              </h1>
+            </div>
+
+            <Link
+              href="/buyer/farmers?view=map"
+              className="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 backdrop-blur-sm border border-white/25 text-white rounded-full px-3 py-1.5 text-[11px] font-medium transition-colors max-w-full"
+            >
+              <MapPin className="w-3.5 h-3.5 text-white/95 flex-shrink-0" aria-hidden="true" />
+              <span className="truncate max-w-[165px] sm:max-w-none">{locationLabel}</span>
+              <span className="text-white/75 flex-shrink-0">(Explore Map)</span>
+            </Link>
+          </div>
+
+          {/* Row 3: Integrated Pill Search Bar */}
+          <form onSubmit={handleSearchSubmit} className="relative z-10 mt-4">
+            <div className="bg-white rounded-full px-4 py-2.5 flex items-center gap-2.5 shadow-sm border border-white/20 focus-within:ring-2 focus-within:ring-[#F59E0B]/70">
+              <Search className="w-4 h-4 text-[#526358] flex-shrink-0" aria-hidden="true" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search fresh vegetables, fruits, grains..."
+                aria-label="Search fresh vegetables, fruits, grains"
+                className="w-full bg-transparent text-sm text-[#122B1D] placeholder:text-[#6B7C72] focus:outline-none"
+              />
+              <Link
+                href="/buyer/explore?filters=1"
+                aria-label="Open produce filters"
+                className="p-1 rounded-full hover:bg-[#E8F3EA] text-[#526358] hover:text-[#1B5E20] transition-colors flex-shrink-0"
+              >
+                <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
+              </Link>
+            </div>
+          </form>
+        </header>
+
+        {/* Floating Active Order Card */}
+        {activeOrders.length > 0 && (
+          <div className="px-4 lg:px-8 -mt-6 relative z-10">
+            <Link href={`/buyer/orders/${activeOrders[0].id}`} className="block group">
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="bg-white rounded-2xl border border-[#E5ECE7] group-hover:border-[#1B5E20]/40 p-4 shadow-md flex items-center justify-between gap-3 transition-colors"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#1B5E20]">
+                    Active Order in Progress
+                  </p>
+                  <p className="text-sm sm:text-base font-bold text-[#122B1D] mt-0.5 truncate">
+                    {activeOrders[0].farmName || "Local Farm"}
+                    {activeOrders[0].items?.length
+                      ? ` • ${activeOrders[0].items.length} item(s)`
+                      : ""}
+                  </p>
+                  <div className="mt-2 flex items-center gap-2.5 flex-wrap">
+                    <span className="inline-flex items-center gap-1 bg-[#FEF3C7] text-[#92400E] text-xs font-semibold px-2.5 py-1 rounded-full">
+                      <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+                      {getOrderStatusLabel(activeOrders[0].status)}
+                    </span>
+                    <span className="text-xs text-[#526358]">
+                      Status: {getOrderStatusLabel(activeOrders[0].status)}
+                    </span>
+                  </div>
+                </div>
+                <ArrowRight
+                  className="w-5 h-5 text-[#122B1D] group-hover:translate-x-0.5 transition-transform flex-shrink-0"
+                  aria-hidden="true"
+                />
+              </motion.div>
+            </Link>
+          </div>
+        )}
+
+        {/* Categories Strip */}
+        <section className="px-4 lg:px-8 mt-5">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-lg font-bold text-[#122B1D]">Categories</h2>
+            <Link
+              href="/buyer/explore"
+              className="text-sm font-semibold text-[#1B5E20] hover:underline"
+            >
+              See All
+            </Link>
+          </div>
+
+          <div className="flex gap-2.5 overflow-x-auto no-scrollbar sm:grid sm:grid-cols-5 sm:gap-3.5 pb-1">
+            {CATEGORY_SHORTCUTS.map((cat) => {
+              const Icon = cat.Icon;
+              return (
+                <Link
+                  key={cat.slug}
+                  href={`/buyer/explore?category=${cat.slug}`}
                   className={cn(
-                    "w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center mb-1.5 transition-transform group-hover:scale-105 shadow-sm",
-                    cat.color
+                    "flex flex-col items-center justify-center rounded-2xl border px-2.5 py-3.5 text-center transition-all hover:shadow-sm select-none min-w-[90px] sm:min-w-0 flex-1 group flex-shrink-0",
+                    cat.cardClass
                   )}
                 >
-                  <Icon className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.2]" aria-hidden="true" />
-                </div>
-                <span className="text-[11px] sm:text-xs font-bold text-brand-dark tracking-tight leading-tight truncate w-full">
-                  {cat.name}
+                  <div className="w-9 h-9 rounded-xl flex items-center justify-center mb-1.5 transition-transform group-hover:scale-105">
+                    <Icon className={cn("w-5 h-5 stroke-[2]", cat.iconClass)} aria-hidden="true" />
+                  </div>
+                  <span className="text-[11px] sm:text-xs font-bold text-[#122B1D] tracking-tight leading-tight whitespace-nowrap">
+                    {cat.name}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Fresh Today Showcase */}
+        <section className="px-4 lg:px-8 mt-6">
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <h2 className="text-lg font-bold text-[#122B1D] flex items-center gap-1.5">
+                <Sprout className="w-4 h-4 text-[#388E3C]" aria-hidden="true" />
+                Fresh Today
+              </h2>
+              <p className="text-xs text-[#526358]">Harvested within the last 24 hours</p>
+            </div>
+            <Link
+              href="/buyer/explore"
+              className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-[#122B1D] hover:text-[#1B5E20] transition-colors"
+            >
+              Explore All
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+
+          {featuredProduct && (
+            <div className="bg-white rounded-2xl border border-[#E5ECE7] overflow-hidden shadow-sm">
+              <div className="relative aspect-[16/9] sm:aspect-[21/9] lg:aspect-[16/6] bg-[#E8F3EA]">
+                <Link href={`/buyer/products/${featuredProduct.id}`} className="block w-full h-full">
+                  {featuredProduct.image && !imgErrors[featuredProduct.id] ? (
+                    <Image
+                      src={featuredProduct.image}
+                      alt={featuredProduct.name}
+                      fill
+                      sizes="(max-width: 640px) 100vw, 900px"
+                      className="object-cover"
+                      onError={() =>
+                        setImgErrors((prev) => ({ ...prev, [featuredProduct.id]: true }))
+                      }
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-[#1B5E20]">
+                      <Leaf className="w-10 h-10 opacity-70" />
+                    </div>
+                  )}
+                </Link>
+
+                {/* Overlaid Harvested Today pill */}
+                <span className="absolute top-3 left-3 inline-flex items-center gap-1 bg-white/95 backdrop-blur-xs text-[#1B5E20] text-[11px] font-semibold px-2.5 py-1 rounded-full shadow-sm">
+                  ✓ Harvested Today • {featuredProduct.farmName || "Local Farm"}
                 </span>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
 
-      {/* Fresh Today Produce Feed */}
-      <section className="mb-8">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h2 className="text-lg font-extrabold text-brand-dark flex items-center gap-1.5">
-              <Sprout className="w-4 h-4 text-emerald-600" aria-hidden="true" />
-              Fresh Today
-            </h2>
-            <p className="text-xs text-brand-muted">Harvested within the last 24 hours</p>
-          </div>
-          <Link
-            href="/buyer/explore"
-            className={buttonVariants({
-              variant: "ghost",
-              size: "sm",
-              className: "gap-1 text-brand-green font-bold text-xs h-8",
-            })}
-          >
-            Explore All <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {products.slice(0, 4).map((product, i) => (
-            <ProductCard key={product.id} product={product} index={i} />
-          ))}
-        </div>
-      </section>
-
-      {/* Nearby Verified Farmers Feed */}
-      <section className="mb-8">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h2 className="text-lg font-extrabold text-brand-dark">Nearby Local Farms</h2>
-            <p className="text-xs text-brand-muted">Verified smallholder farmers in your region</p>
-          </div>
-          <Link
-            href="/buyer/farmers"
-            className={buttonVariants({
-              variant: "ghost",
-              size: "sm",
-              className: "gap-1 text-brand-green font-bold text-xs h-8",
-            })}
-          >
-            All Farms <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {farmers.slice(0, 3).map((farmer, i) => (
-            <FarmerCard key={farmer.id} farmer={farmer} index={i} />
-          ))}
-        </div>
-      </section>
-
-      {/* Bulk Commercial Procurement Callout */}
-      <section>
-        <Card className="bg-brand-dark text-white border-0 overflow-hidden relative rounded-2xl shadow-sm">
-          <div className="absolute inset-0 opacity-15 bg-gradient-to-br from-brand-green via-transparent to-black" />
-          <CardContent className="p-5 sm:p-6 relative z-10">
-            <div className="flex items-center justify-between gap-4 flex-wrap sm:flex-nowrap">
-              <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <Boxes className="w-5 h-5 text-brand-light" aria-hidden="true" />
-                  <span className="text-xs uppercase font-extrabold tracking-wider text-brand-light">
-                    Commercial Bulk Procurement
+                {/* Overlaid Heart + Verified Badge */}
+                <div className="absolute top-3 right-3 flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => toggleWishlist(featuredProduct)}
+                    aria-label={featuredWishlisted ? "Remove from wishlist" : "Save to wishlist"}
+                    className="w-8 h-8 rounded-full bg-white/90 hover:bg-white shadow-sm flex items-center justify-center transition-colors"
+                  >
+                    <Heart
+                      className={cn(
+                        "w-4 h-4",
+                        featuredWishlisted ? "fill-red-500 text-red-500" : "text-[#526358]"
+                      )}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  <span
+                    className="w-8 h-8 rounded-full bg-white/90 shadow-sm flex items-center justify-center text-[#1B5E20]"
+                    title="Verified Farm"
+                  >
+                    <BadgeCheck className="w-4 h-4" aria-hidden="true" />
                   </span>
                 </div>
-                <h2 className="text-base sm:text-lg font-extrabold mb-1">
-                  Buying for a Restaurant, Hostel or Supermarket?
-                </h2>
-                <p className="text-white/80 text-xs max-w-md">
-                  Post requirements in bulk (100 kg+) and get matched algorithmically with verified farmers at direct-from-farm pricing.
-                </p>
               </div>
 
-              <Link
-                href={bulkHref}
-                className={buttonVariants({
-                  size: "sm",
-                  className: "flex-shrink-0 bg-brand-green hover:bg-emerald-600 text-white font-bold text-xs h-9 px-4 rounded-xl shadow-sm",
-                })}
-              >
-                Post Bulk Request
-              </Link>
+              <div className="p-4 flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap">
+                <Link href={`/buyer/products/${featuredProduct.id}`} className="min-w-0 flex-1">
+                  <div className="flex items-baseline gap-1.5">
+                    <h3 className="font-bold text-[#122B1D] text-base truncate">
+                      {featuredProduct.name}
+                    </h3>
+                    <span className="text-xs font-medium text-[#526358] flex-shrink-0">
+                      {featuredProduct.unit}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#526358] mt-0.5 truncate">
+                    {featuredProduct.farmName || "Local Farm"} •{" "}
+                    {featuredProduct.distanceKm ?? 1.2} km away
+                  </p>
+                </Link>
+
+                <div className="flex items-center gap-3 flex-shrink-0">
+                  <span className="text-lg font-extrabold text-[#122B1D]">
+                    ₹{featuredProduct.price}
+                  </span>
+
+                  {featuredQty === 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => addItem(featuredProduct, 1)}
+                      className="inline-flex items-center gap-1 rounded-full bg-[#1B5E20] hover:bg-[#144718] text-white text-xs sm:text-sm font-semibold px-4 py-2 shadow-sm transition-colors"
+                    >
+                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                      Add to Cart
+                    </button>
+                  ) : (
+                    <div className="inline-flex items-center gap-2 rounded-full bg-[#388E3C] text-white px-2.5 py-1.5 text-xs font-bold shadow-sm">
+                      <button
+                        type="button"
+                        onClick={() => handleStepperDecrement(featuredProduct.id, featuredQty)}
+                        aria-label={`Decrease quantity of ${featuredProduct.name}`}
+                        className="w-5 h-5 rounded-full hover:bg-white/20 flex items-center justify-center"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="min-w-[16px] text-center">{featuredQty}</span>
+                      <button
+                        type="button"
+                        onClick={() => addItem(featuredProduct, 1)}
+                        aria-label={`Increase quantity of ${featuredProduct.name}`}
+                        className="w-5 h-5 rounded-full hover:bg-white/20 flex items-center justify-center"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
-          </CardContent>
-        </Card>
-      </section>
+          )}
+
+          {/* Secondary Compact Produce Strip */}
+          {secondaryProducts.length > 0 && (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 mt-4">
+              {secondaryProducts.map((product) => {
+                const qty = getQty(product.id);
+                return (
+                  <div
+                    key={product.id}
+                    className="bg-white rounded-2xl border border-[#E5ECE7] overflow-hidden shadow-xs flex flex-col"
+                  >
+                    <Link
+                      href={`/buyer/products/${product.id}`}
+                      className="relative aspect-[4/3] bg-[#E8F3EA] block"
+                    >
+                      {product.image && !imgErrors[product.id] ? (
+                        <Image
+                          src={product.image}
+                          alt={product.name}
+                          fill
+                          sizes="(max-width: 640px) 50vw, 25vw"
+                          className="object-cover"
+                          onError={() =>
+                            setImgErrors((prev) => ({ ...prev, [product.id]: true }))
+                          }
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-[#1B5E20]">
+                          <Leaf className="w-7 h-7 opacity-60" />
+                        </div>
+                      )}
+                    </Link>
+                    <div className="p-3 flex-1 flex flex-col justify-between">
+                      <div>
+                        <Link
+                          href={`/buyer/products/${product.id}`}
+                          className="font-bold text-xs sm:text-sm text-[#122B1D] line-clamp-1 hover:text-[#1B5E20]"
+                        >
+                          {product.name}
+                        </Link>
+                        <p className="text-[11px] text-[#526358] truncate mt-0.5">
+                          {product.distanceKm ?? 1.5} km • {product.farmName || "Local Farm"}
+                        </p>
+                      </div>
+                      <div className="mt-2.5 flex items-center justify-between gap-1.5">
+                        <span className="text-xs sm:text-sm font-extrabold text-[#122B1D]">
+                          ₹{product.price}
+                          <span className="font-normal text-[11px] text-[#526358]">
+                            /{product.unit}
+                          </span>
+                        </span>
+
+                        {qty === 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => addItem(product, 1)}
+                            className="inline-flex items-center gap-0.5 rounded-full bg-[#388E3C] hover:bg-[#2E7D32] text-white text-[11px] font-semibold px-2.5 py-1 transition-colors"
+                          >
+                            <Plus className="w-3 h-3" aria-hidden="true" />
+                            Add
+                          </button>
+                        ) : (
+                          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#388E3C] text-white px-2 py-0.5 text-[11px] font-bold">
+                            <button
+                              type="button"
+                              onClick={() => handleStepperDecrement(product.id, qty)}
+                              aria-label={`Decrease quantity of ${product.name}`}
+                            >
+                              <Minus className="w-3 h-3" />
+                            </button>
+                            <span>{qty}</span>
+                            <button
+                              type="button"
+                              onClick={() => addItem(product, 1)}
+                              aria-label={`Increase quantity of ${product.name}`}
+                            >
+                              <Plus className="w-3 h-3" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Nearby Verified Farmers */}
+        <section className="px-4 lg:px-8 mt-8">
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <h2 className="text-lg font-bold text-[#122B1D]">Nearby Local Farms</h2>
+              <p className="text-xs text-[#526358]">Verified smallholder farmers in your region</p>
+            </div>
+            <Link
+              href="/buyer/farmers"
+              className="inline-flex items-center gap-1 text-xs font-bold text-[#1B5E20] hover:underline"
+            >
+              All Farms <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {farmers.slice(0, 3).map((farmer, i) => (
+              <FarmerCard key={farmer.id} farmer={farmer} index={i} />
+            ))}
+          </div>
+        </section>
+
+        {/* Bulk Commercial Procurement Callout */}
+        <section className="px-4 lg:px-8 mt-7">
+          <Card className="bg-[#122B1D] text-white border-0 overflow-hidden relative rounded-2xl shadow-sm">
+            <div className="absolute inset-0 opacity-20 bg-gradient-to-br from-[#1B5E20] via-transparent to-black" />
+            <CardContent className="p-5 sm:p-6 relative z-10">
+              <div className="flex items-center justify-between gap-4 flex-wrap sm:flex-nowrap">
+                <div>
+                  <div className="flex items-center gap-2 mb-1.5">
+                    <Boxes className="w-4 h-4 text-[#86EFAC]" aria-hidden="true" />
+                    <span className="text-[11px] uppercase font-extrabold tracking-wider text-[#86EFAC]">
+                      Commercial Bulk Procurement
+                    </span>
+                  </div>
+                  <h2 className="text-base sm:text-lg font-extrabold mb-1">
+                    Buying for a Restaurant, Hostel or Supermarket?
+                  </h2>
+                  <p className="text-white/80 text-xs max-w-md">
+                    Post requirements in bulk (100 kg+) and get matched directly with verified farmers at farm-gate pricing.
+                  </p>
+                </div>
+
+                <Link
+                  href={bulkHref}
+                  className={buttonVariants({
+                    size: "sm",
+                    className:
+                      "flex-shrink-0 bg-[#388E3C] hover:bg-[#2E7D32] text-white font-bold text-xs h-9 px-4 rounded-full shadow-sm",
+                  })}
+                >
+                  Post Bulk Request
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
+        </section>
+      </div>
     </div>
   );
 }
