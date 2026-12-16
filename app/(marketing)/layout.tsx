@@ -63,7 +63,7 @@ export default function MarketingLayout({
       ];
 
   return (
-    <div className={cn("min-h-screen flex flex-col", isHomePage ? "bg-[#F8FAF8]" : "bg-brand-cream")}>
+    <div className={cn("min-h-screen flex flex-col", isHomePage ? "bg-[#FAF8F3]" : "bg-brand-cream")}>
       {/* Mobile App Header (< 1024px) — hidden on / where ShopFirstHeader renders */}
       {!isHomePage && (
         <div className="lg:hidden">
@@ -71,10 +71,12 @@ export default function MarketingLayout({
         </div>
       )}
 
-      {/* Desktop Top Navbar (>= 1024px) */}
-      <div className="hidden lg:block">
-        <Navbar />
-      </div>
+      {/* Desktop Top Navbar (>= 1024px) — / renders the single-row storefront sticky bar inside ShopFirstMarketplaceHome */}
+      {!isHomePage && (
+        <div className="hidden lg:block">
+          <Navbar />
+        </div>
+      )}
 
       <main className="flex-1">
         <PageTransition>{children}</PageTransition>
