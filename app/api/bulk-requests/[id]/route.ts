@@ -219,6 +219,13 @@ export async function PATCH(
       }
 
       if ((action === "ACCEPT_OFFER" || action === "REJECT_OFFER") && offerId) {
+        if (reqRow.status === "CANCELLED" || reqRow.status === "COMPLETED") {
+          return NextResponse.json(
+            { error: "This requirement is no longer active." },
+            { status: 400 }
+          );
+        }
+
         const [offer] = await db
           .select()
           .from(bulkOffers)
@@ -226,6 +233,13 @@ export async function PATCH(
 
         if (!offer) {
           return NextResponse.json({ error: "Offer not found" }, { status: 404 });
+        }
+
+        if (offer.status !== "PENDING") {
+          return NextResponse.json(
+            { error: "This offer has already been processed." },
+            { status: 409 }
+          );
         }
 
         const [farmer] = await db

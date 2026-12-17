@@ -4,6 +4,15 @@ import { requireRole } from "@/lib/auth";
 import { getVerifiedSession } from "@/lib/session-server";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { createNotification } from "@/lib/notifications";
+import { toIsoDateString } from "@/lib/utils";
+
+class TxError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -43,10 +52,33 @@ export async function POST(request: NextRequest) {
       items,
     } = result.data;
 
+    let normalizedPreferredDate: string | null = null;
+    if (preferredDate && preferredDate.trim()) {
+      normalizedPreferredDate = toIsoDateString(preferredDate);
+      if (!normalizedPreferredDate) {
+        return NextResponse.json(
+          { error: "Invalid preferred delivery date" },
+          { status: 400 }
+        );
+      }
+    }
+
+    // Merge duplicate productIds in items so each product stock check/decrement runs atomically once
+    const mergedItemsMap = new Map<string, number>();
+    for (const item of items) {
+      mergedItemsMap.set(
+        item.productId,
+        (mergedItemsMap.get(item.productId) || 0) + item.quantity
+      );
+    }
+    const mergedItems = Array.from(mergedItemsMap.entries()).map(
+      ([productId, quantity]) => ({ productId, quantity })
+    );
+
     try {
       const { db } = await import("@/db");
-      const { orders, orderItems, products, farmers, platformSettings } = await import("@/db/schema");
-      const { and, eq, gte, sql } = await import("drizzle-orm");
+      const { orders, orderItems, products, farmers, platformSettings, users } = await import("@/db/schema");
+      const { and, eq, gte, ne, sql } = await import("drizzle-orm");
 
       const [settings] = await db
         .select({ maintenanceMode: platformSettings.maintenanceMode })
@@ -60,106 +92,141 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      // Execute validation, atomic conditional stock decrement, and order creation inside ONE transaction
-      const txResult = await db.transaction(async (tx) => {
-        let totalAmount = 0;
-        const validatedItems: Array<{
-          productId: string;
-          quantity: number;
-          unitPrice: number;
-          subtotal: number;
-        }> = [];
+      // Execute validation, atomic conditional stock decrement, and order creation inside ONE transaction.
+      // Throwing TxError ensures Drizzle issues a full ROLLBACK if any later item fails.
+      let order;
+      try {
+        order = await db.transaction(async (tx) => {
+          const [buyerRecord] = await tx
+            .select({ id: users.id })
+            .from(users)
+            .where(eq(users.id, session.userId));
 
-        for (const item of items) {
-          // Atomically decrement stock only if product belongs to farmerId and has enough stock
-          const [decremented] = await tx
-            .update(products)
-            .set({
-              quantity: sql`${products.quantity} - ${item.quantity}`,
-              updatedAt: new Date(),
-            })
-            .where(
-              and(
-                eq(products.id, item.productId),
-                eq(products.farmerId, farmerId),
-                gte(products.quantity, item.quantity)
-              )
-            )
-            .returning({
-              id: products.id,
-              name: products.name,
-              price: products.price,
-              farmerId: products.farmerId,
-            });
-
-          if (!decremented) {
-            const [existing] = await tx
-              .select({
-                id: products.id,
-                name: products.name,
-                quantity: products.quantity,
-                farmerId: products.farmerId,
-              })
-              .from(products)
-              .where(eq(products.id, item.productId));
-
-            if (!existing) {
-              return { error: `Product ${item.productId} not found`, status: 404 as const };
-            }
-            if (existing.farmerId !== farmerId) {
-              return {
-                error: "All items in an order must belong to the selected farmer.",
-                status: 400 as const,
-              };
-            }
-            return {
-              error: `Insufficient stock for ${existing.name}. Available: ${existing.quantity}`,
-              status: 400 as const,
-            };
+          if (!buyerRecord) {
+            throw new TxError(
+              "Your session is not linked to a registered account. Please log in again.",
+              401
+            );
           }
 
-          const unitPrice = parseFloat(decremented.price);
-          const subtotal = unitPrice * item.quantity;
-          totalAmount += subtotal;
-          validatedItems.push({
-            productId: item.productId,
-            quantity: item.quantity,
-            unitPrice,
-            subtotal,
-          });
+          const [targetFarmer] = await tx
+            .select({ id: farmers.id })
+            .from(farmers)
+            .where(eq(farmers.id, farmerId));
+
+          if (!targetFarmer) {
+            throw new TxError("Selected farm was not found.", 404);
+          }
+
+          let totalAmount = 0;
+          const validatedItems: Array<{
+            productId: string;
+            quantity: number;
+            unitPrice: number;
+            subtotal: number;
+          }> = [];
+
+          for (const item of mergedItems) {
+            // Atomically decrement stock and update status only if product belongs to farmerId, is active, and has enough stock
+            const [decremented] = await tx
+              .update(products)
+              .set({
+                quantity: sql`${products.quantity} - ${item.quantity}`,
+                status: sql`CASE WHEN ${products.quantity} - ${item.quantity} <= 0 THEN 'UNAVAILABLE'::product_status WHEN ${products.quantity} - ${item.quantity} < 30 THEN 'LIMITED'::product_status ELSE ${products.status} END`,
+                updatedAt: new Date(),
+              })
+              .where(
+                and(
+                  eq(products.id, item.productId),
+                  eq(products.farmerId, farmerId),
+                  ne(products.status, "UNAVAILABLE"),
+                  gte(products.quantity, item.quantity)
+                )
+              )
+              .returning({
+                id: products.id,
+                name: products.name,
+                price: products.price,
+                farmerId: products.farmerId,
+              });
+
+            if (!decremented) {
+              const [existing] = await tx
+                .select({
+                  id: products.id,
+                  name: products.name,
+                  quantity: products.quantity,
+                  status: products.status,
+                  farmerId: products.farmerId,
+                })
+                .from(products)
+                .where(eq(products.id, item.productId));
+
+              if (!existing) {
+                throw new TxError(`Product ${item.productId} not found`, 404);
+              }
+              if (existing.farmerId !== farmerId) {
+                throw new TxError(
+                  "All items in an order must belong to the selected farmer.",
+                  400
+                );
+              }
+              if (existing.status === "UNAVAILABLE" || existing.quantity <= 0) {
+                throw new TxError(
+                  `${existing.name} is currently out of stock.`,
+                  400
+                );
+              }
+              throw new TxError(
+                `Insufficient stock for ${existing.name}. Available: ${existing.quantity}`,
+                400
+              );
+            }
+
+            const unitPrice = parseFloat(decremented.price);
+            const subtotal = Math.round(unitPrice * item.quantity * 100) / 100;
+            totalAmount += subtotal;
+            validatedItems.push({
+              productId: item.productId,
+              quantity: item.quantity,
+              unitPrice,
+              subtotal,
+            });
+          }
+
+          const [createdOrder] = await tx
+            .insert(orders)
+            .values({
+              buyerId: session.userId,
+              farmerId,
+              totalAmount: (Math.round(totalAmount * 100) / 100).toString(),
+              fulfillmentMethod: fulfillmentMethod as "PICKUP" | "LOCAL_DELIVERY",
+              paymentMethod: (paymentMethod || "COD") as "COD" | "UPI",
+              paymentStatus: "PENDING",
+              paymentReference: paymentReference || null,
+              preferredDate: normalizedPreferredDate,
+              notes: notes || null,
+              status: "REQUESTED",
+            })
+            .returning();
+
+          await tx.insert(orderItems).values(
+            validatedItems.map((item) => ({
+              orderId: createdOrder.id,
+              productId: item.productId,
+              quantity: item.quantity,
+              unitPrice: item.unitPrice.toString(),
+              subtotal: item.subtotal.toString(),
+            }))
+          );
+
+          return createdOrder;
+        });
+      } catch (err) {
+        if (err instanceof TxError) {
+          return NextResponse.json({ error: err.message }, { status: err.status });
         }
-
-        const [order] = await tx
-          .insert(orders)
-          .values({
-            buyerId: session.userId,
-            farmerId,
-            totalAmount: totalAmount.toString(),
-            fulfillmentMethod: fulfillmentMethod as "PICKUP" | "LOCAL_DELIVERY",
-            paymentMethod: (paymentMethod || "COD") as "COD" | "UPI",
-            paymentStatus: "PENDING",
-            paymentReference: paymentReference || null,
-            preferredDate,
-            notes,
-            status: "REQUESTED",
-          })
-          .returning();
-
-        await tx.insert(orderItems).values(
-          validatedItems.map((item) => ({
-            orderId: order.id,
-            productId: item.productId,
-            quantity: item.quantity,
-            unitPrice: item.unitPrice.toString(),
-            subtotal: item.subtotal.toString(),
-          }))
-        );
-
-        return { order };
-      });
-
-      if ("error" in txResult) {
-        return NextResponse.json({ error: txResult.error }, { status: txResult.status });
+        throw err;
       }
 
       const [farmerOwner] = await db
@@ -172,14 +239,14 @@ export async function POST(request: NextRequest) {
           userId: farmerOwner.userId,
           type: "ORDER_PLACED",
           title: "New Harvest Order Received",
-          message: `${session.name || "A buyer"} placed an order for ₹${txResult.order.totalAmount}.`,
+          message: `${session.name || "A buyer"} placed an order for ₹${order.totalAmount}.`,
         });
       }
 
-      return NextResponse.json({ order: txResult.order }, { status: 201 });
-    } catch {
+      return NextResponse.json({ order }, { status: 201 });
+    } catch (dbErr) {
+      console.error("Order creation DB error:", dbErr);
       if (process.env.NODE_ENV === "production") {
-        console.error("Order creation DB error");
         return NextResponse.json(
           { error: "Unable to place order right now. Please try again." },
           { status: 503 }
@@ -188,7 +255,7 @@ export async function POST(request: NextRequest) {
 
       const { DEMO_PRODUCTS } = await import("@/data/demo");
       const demoOrderId = `demo-order-${Date.now()}`;
-      const calculatedTotal = items.reduce((sum, i) => {
+      const calculatedTotal = mergedItems.reduce((sum, i) => {
         const prod = DEMO_PRODUCTS.find((p) => p.id === i.productId);
         return sum + (prod ? prod.price * i.quantity : 100 * i.quantity);
       }, 0);
@@ -232,6 +299,10 @@ export async function GET(request: NextRequest) {
       const { db } = await import("@/db");
       const { orders, orderItems, products, farmers, users } = await import("@/db/schema");
       const { eq, desc, inArray } = await import("drizzle-orm");
+      const { alias } = await import("drizzle-orm/pg-core");
+
+      const buyerUsers = alias(users, "buyer_users");
+      const farmerUsers = alias(users, "farmer_users");
 
       let condition;
       if (session.role === "ADMIN") {
@@ -268,13 +339,18 @@ export async function GET(request: NextRequest) {
           paymentMethod: orders.paymentMethod,
           paymentStatus: orders.paymentStatus,
           paymentReference: orders.paymentReference,
+          paidAt: orders.paidAt,
+          notes: orders.notes,
           createdAt: orders.createdAt,
+          updatedAt: orders.updatedAt,
           farmName: farmers.farmName,
-          buyerName: users.name,
+          farmerName: farmerUsers.name,
+          buyerName: buyerUsers.name,
         })
         .from(orders)
         .leftJoin(farmers, eq(orders.farmerId, farmers.id))
-        .leftJoin(users, eq(orders.buyerId, users.id))
+        .leftJoin(buyerUsers, eq(orders.buyerId, buyerUsers.id))
+        .leftJoin(farmerUsers, eq(farmers.userId, farmerUsers.id))
         .where(condition)
         .orderBy(desc(orders.createdAt))
         .limit(limit)
@@ -289,6 +365,7 @@ export async function GET(request: NextRequest) {
           productId: string;
           productName: string | null;
           productImage: string | null;
+          productUnit: string | null;
           quantity: number;
           unitPrice: string;
           subtotal: string;
@@ -303,6 +380,7 @@ export async function GET(request: NextRequest) {
             productId: orderItems.productId,
             productName: products.name,
             productImage: products.image,
+            productUnit: products.unit,
             quantity: orderItems.quantity,
             unitPrice: orderItems.unitPrice,
             subtotal: orderItems.subtotal,

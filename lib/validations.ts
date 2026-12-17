@@ -43,7 +43,7 @@ export const productSchema = z.object({
     .positive("Quantity must be greater than 0"),
   unit: z.enum(["kg", "g", "piece", "dozen", "bundle", "litre", "packet"]),
   image: z.string().optional().or(z.literal("")),
-  harvestDate: z.string().optional(),
+  harvestDate: z.string().optional().or(z.literal("")),
   status: z.enum(["AVAILABLE", "LIMITED", "UNAVAILABLE"]).default("AVAILABLE"),
 });
 
@@ -59,12 +59,12 @@ export const orderSchema = z.object({
   fulfillmentMethod: z.enum(["PICKUP", "LOCAL_DELIVERY"]).default("PICKUP"),
   paymentMethod: z.enum(["COD", "UPI"]).default("COD"),
   paymentReference: z.string().max(100).optional(),
-  preferredDate: z.string().optional(),
-  notes: z.string().max(500).optional(),
+  preferredDate: z.string().optional().or(z.literal("")),
+  notes: z.string().max(1000).optional(),
   items: z
     .array(
       z.object({
-        productId: z.string(),
+        productId: z.string().min(1),
         quantity: z.number().int().positive("Quantity must be at least 1"),
       })
     )
@@ -108,8 +108,8 @@ export const farmProfileSchema = z.object({
     .regex(/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/, "Enter a valid UPI ID (e.g. farm@okaxis)")
     .optional()
     .or(z.literal("")),
-  latitude: z.number().min(-90).max(90).optional().nullable(),
-  longitude: z.number().min(-180).max(180).optional().nullable(),
+  latitude: z.number().finite().min(-90).max(90).optional().nullable(),
+  longitude: z.number().finite().min(-180).max(180).optional().nullable(),
   establishedYear: z
     .number()
     .int()

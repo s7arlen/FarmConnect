@@ -56,6 +56,7 @@ export default function CheckoutPage() {
   const mounted = useMounted();
   const items = useCartStore((s) => s.items);
   const clearFarmerItems = useCartStore((s) => s.clearFarmerItems);
+  const reconcileCatalog = useCartStore((s) => s.reconcileCatalog);
   const user = useAuthStore((s) => s.user);
   const selectedLocation = useLocationStore((s) => s.selectedLocation);
   const setLocation = useLocationStore((s) => s.setLocation);
@@ -137,7 +138,19 @@ export default function CheckoutPage() {
         }
       })
       .catch(() => {});
-  }, [mounted]);
+
+    // Automatically upgrade any stale cached demo product IDs to live DB IDs
+    if (useCartStore.getState().items.some((i) => i.product.id.startsWith("demo-"))) {
+      fetch("/api/products?limit=50")
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (Array.isArray(data?.products) && data.products.length > 0) {
+            reconcileCatalog(data.products);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [mounted, reconcileCatalog]);
 
   // Redirect back to cart if opened empty (unless confirmation just succeeded)
   useEffect(() => {
@@ -210,26 +223,56 @@ export default function CheckoutPage() {
     const apiPaymentMethod: "COD" | "UPI" =
       paymentChoice === "COD" ? "COD" : "UPI";
 
+    // Resolve any stale demo cart IDs against live catalog right before submitting
+    let workingItems = activeItems;
+    if (workingItems.some((i) => i.product.id.startsWith("demo-"))) {
+      try {
+        const catRes = await fetch("/api/products?limit=50");
+        if (catRes.ok) {
+          const catData = await catRes.json();
+          if (Array.isArray(catData?.products) && catData.products.length > 0) {
+            workingItems = reconcileCatalog(catData.products);
+          }
+        }
+      } catch {
+        // Proceed with existing items if catalog refresh fails
+      }
+    }
+
     // Snapshot cart details before clearFarmerItems empties the store
     const snapshotFarmNames = Array.from(
       new Set(
-        activeItems.map(
+        workingItems.map(
           (i) => i.product.farmName || i.product.farmerName || "Local Farm"
         )
       )
     );
-    const snapshotItemNames = activeItems.map((i) => i.product.name);
-    const snapshotTotalUnits = totalUnits;
-    const snapshotTotalPayable = toPay;
-    const snapshotSavings = totalSavings;
+    const snapshotItemNames = workingItems.map((i) => i.product.name);
+    const snapshotTotalUnits = workingItems.reduce((sum, item) => sum + item.quantity, 0);
+    const workingSubtotal = workingItems.reduce(
+      (sum, item) => sum + item.product.price * item.quantity,
+      0
+    );
+    const workingDeliveryFee =
+      workingItems.length === 0 || workingSubtotal >= FREE_DELIVERY_THRESHOLD
+        ? 0
+        : EXPRESS_DELIVERY_FEE;
+    const snapshotTotalPayable = Math.round(workingSubtotal + workingDeliveryFee);
+    const snapshotSavings = workingItems.reduce((sum, item) => {
+      const mrp = item.product.mrp;
+      if (typeof mrp === "number" && mrp > item.product.price) {
+        return sum + Math.round((mrp - item.product.price) * item.quantity);
+      }
+      return sum + Math.max(2, Math.round(item.product.price * 0.16)) * item.quantity;
+    }, 0);
     const snapshotAddressShort = activeLocation.shortName;
     const snapshotSlot = deliverySlot;
     const snapshotPaymentLabel =
       paymentChoice === "COD" ? "COD" : paymentChoice === "CARD" ? "Card" : "UPI";
 
     try {
-      const farmerGroups: Record<string, typeof activeItems> = {};
-      for (const item of activeItems) {
+      const farmerGroups: Record<string, typeof workingItems> = {};
+      for (const item of workingItems) {
         const fid = item.product.farmerId;
         if (!farmerGroups[fid]) farmerGroups[fid] = [];
         farmerGroups[fid].push(item);
@@ -246,7 +289,8 @@ export default function CheckoutPage() {
         paymentChoice === "CARD" ? "Payment Preference: Credit / Debit Card" : "",
       ]
         .filter(Boolean)
-        .join("\n");
+        .join("\n")
+        .slice(0, 1000);
 
       for (const [farmerId, farmerItems] of Object.entries(farmerGroups)) {
         const farmerTotal = farmerItems.reduce(

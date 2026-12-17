@@ -103,13 +103,19 @@ export async function POST(request: NextRequest) {
 
       if (orderId) {
         const [order] = await db
-          .select({ id: orders.id, buyerId: orders.buyerId })
+          .select({ id: orders.id, buyerId: orders.buyerId, farmerId: orders.farmerId })
           .from(orders)
           .where(eq(orders.id, orderId));
         if (!order || order.buyerId !== session.userId) {
           return NextResponse.json(
             { error: "You can only report your own orders" },
             { status: 403 }
+          );
+        }
+        if (order.farmerId !== farmerId) {
+          return NextResponse.json(
+            { error: "Target farm does not match the selected order" },
+            { status: 400 }
           );
         }
       }

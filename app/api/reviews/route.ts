@@ -92,8 +92,8 @@ export async function POST(request: NextRequest) {
 
     try {
       const { db } = await import("@/db");
-      const { reviews, farmers, orders } = await import("@/db/schema");
-      const { eq } = await import("drizzle-orm");
+      const { reviews, farmers, orders, products } = await import("@/db/schema");
+      const { and, eq } = await import("drizzle-orm");
 
       const [order] = await db
         .select()
@@ -123,6 +123,31 @@ export async function POST(request: NextRequest) {
           { error: "Reviews can only be submitted for completed orders" },
           { status: 400 }
         );
+      }
+
+      const [existingReview] = await db
+        .select({ id: reviews.id })
+        .from(reviews)
+        .where(and(eq(reviews.buyerId, session.userId), eq(reviews.orderId, orderId)));
+
+      if (existingReview) {
+        return NextResponse.json(
+          { error: "You have already submitted a review for this order" },
+          { status: 409 }
+        );
+      }
+
+      if (productId) {
+        const [prod] = await db
+          .select({ id: products.id })
+          .from(products)
+          .where(eq(products.id, productId));
+        if (!prod) {
+          return NextResponse.json(
+            { error: "Referenced product not found" },
+            { status: 404 }
+          );
+        }
       }
 
       const [newReview] = await db.transaction(async (tx) => {

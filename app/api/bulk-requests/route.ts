@@ -3,7 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { getVerifiedSession } from "@/lib/session-server";
 import { bulkRequestSchema, paginationQuerySchema } from "@/lib/validations";
 import { computeMatchScore } from "@/lib/matching";
-import { calculateDistance } from "@/lib/utils";
+import { calculateDistance, toIsoDateString } from "@/lib/utils";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import type { BulkRequest } from "@/types/bulkRequest";
 
@@ -184,10 +184,30 @@ export async function POST(request: NextRequest) {
     }
 
     const reqData = result.data;
+    const normalizedRequiredDate = toIsoDateString(reqData.requiredDate);
+    if (!normalizedRequiredDate) {
+      return NextResponse.json(
+        { error: "Please provide a valid required date (YYYY-MM-DD)." },
+        { status: 400 }
+      );
+    }
 
     try {
       const { db } = await import("@/db");
-      const { bulkRequests, bulkMatches, farmers, products } = await import("@/db/schema");
+      const { bulkRequests, bulkMatches, farmers, products, users } = await import("@/db/schema");
+      const { eq } = await import("drizzle-orm");
+
+      const [buyerRecord] = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.id, session.userId));
+
+      if (!buyerRecord) {
+        return NextResponse.json(
+          { error: "Your session is not linked to a registered account. Please log in again." },
+          { status: 401 }
+        );
+      }
 
       const [newRequest] = await db
         .insert(bulkRequests)
@@ -197,7 +217,7 @@ export async function POST(request: NextRequest) {
           quantity: reqData.quantity,
           unit: reqData.unit,
           maxPrice: reqData.maxPrice.toString(),
-          requiredDate: reqData.requiredDate,
+          requiredDate: normalizedRequiredDate,
           maxDistance: reqData.maxDistance,
           notes: reqData.notes,
           status: "OPEN",

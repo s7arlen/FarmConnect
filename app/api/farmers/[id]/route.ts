@@ -9,7 +9,7 @@ export async function GET(
   try {
     const { db } = await import("@/db");
     const { farmers, products, reviews, users } = await import("@/db/schema");
-    const { eq } = await import("drizzle-orm");
+    const { eq, desc } = await import("drizzle-orm");
 
     const [farmer] = await db
       .select({
@@ -21,6 +21,7 @@ export async function GET(
         latitude: farmers.latitude,
         longitude: farmers.longitude,
         verified: farmers.verified,
+        verificationStatus: farmers.verificationStatus,
         rating: farmers.rating,
         reviewCount: farmers.reviewCount,
         coverImage: farmers.coverImage,
@@ -28,6 +29,9 @@ export async function GET(
         farmingPractices: farmers.farmingPractices,
         establishedYear: farmers.establishedYear,
         upiId: farmers.upiId,
+        minOrderAmount: farmers.minOrderAmount,
+        pickupHours: farmers.pickupHours,
+        deliveryRadiusKm: farmers.deliveryRadiusKm,
         ownerName: users.name,
       })
       .from(farmers)
@@ -54,7 +58,8 @@ export async function GET(
     const farmerProducts = await db
       .select()
       .from(products)
-      .where(eq(products.farmerId, id));
+      .where(eq(products.farmerId, id))
+      .orderBy(desc(products.createdAt));
 
     const farmerReviews = await db
       .select({
@@ -66,7 +71,8 @@ export async function GET(
       })
       .from(reviews)
       .leftJoin(users, eq(reviews.buyerId, users.id))
-      .where(eq(reviews.farmerId, id));
+      .where(eq(reviews.farmerId, id))
+      .orderBy(desc(reviews.createdAt));
 
     return NextResponse.json({
       farmer,

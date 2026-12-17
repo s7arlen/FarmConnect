@@ -160,6 +160,28 @@ export function getNextOrderStatuses(current: string): string[] {
   return transitions[current] || [];
 }
 
+export function toIsoDateString(val?: string | null): string | null {
+  if (!val || typeof val !== "string") return null;
+  const trimmed = val.trim();
+  if (!trimmed) return null;
+
+  if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) {
+    const datePart = trimmed.slice(0, 10);
+    const parsed = new Date(`${datePart}T00:00:00Z`);
+    if (
+      !Number.isNaN(parsed.getTime()) &&
+      parsed.toISOString().startsWith(datePart)
+    ) {
+      return datePart;
+    }
+    return null;
+  }
+
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.toISOString().slice(0, 10);
+}
+
 /**
  * Validates that a redirect target is strictly an internal app path (blocks //evil.com and external URLs).
  */

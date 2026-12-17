@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { productUpdateSchema, productStockPatchSchema } from "@/lib/validations";
 import { requireRole } from "@/lib/auth";
 import { getVerifiedSession } from "@/lib/session-server";
+import { toIsoDateString } from "@/lib/utils";
 
 export async function GET(
   request: NextRequest,
@@ -134,18 +135,22 @@ export async function PUT(
         }
       }
 
+      const normalizedHarvestDate = toIsoDateString(result.data.harvestDate);
+      const normalizedStatus =
+        result.data.quantity === 0 ? "UNAVAILABLE" : result.data.status;
+
       const [updated] = await db
         .update(products)
         .set({
           name: result.data.name,
           category: result.data.category,
-          description: result.data.description,
+          description: result.data.description || null,
           price: result.data.price.toString(),
           quantity: result.data.quantity,
           unit: result.data.unit,
           image: result.data.image || null,
-          harvestDate: result.data.harvestDate,
-          status: result.data.status,
+          harvestDate: normalizedHarvestDate,
+          status: normalizedStatus,
           updatedAt: new Date(),
         })
         .where(eq(products.id, id))
@@ -282,7 +287,7 @@ export async function DELETE(
 
     try {
       const { db } = await import("@/db");
-      const { products, farmers } = await import("@/db/schema");
+      const { products, farmers, orderItems } = await import("@/db/schema");
       const { eq, and } = await import("drizzle-orm");
 
       if (session.role === "FARMER") {
@@ -306,6 +311,22 @@ export async function DELETE(
             { status: 403 }
           );
         }
+      }
+
+      const [linkedOrderItem] = await db
+        .select({ id: orderItems.id })
+        .from(orderItems)
+        .where(eq(orderItems.productId, id))
+        .limit(1);
+
+      if (linkedOrderItem) {
+        return NextResponse.json(
+          {
+            error:
+              "Cannot delete a product with existing orders. Set its status to Unavailable instead.",
+          },
+          { status: 409 }
+        );
       }
 
       await db.delete(products).where(eq(products.id, id));

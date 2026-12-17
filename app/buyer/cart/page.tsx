@@ -53,7 +53,22 @@ export default function CartPage() {
   const { t, mounted } = useTranslation();
   const items = useCartStore((s) => s.items);
   const updateQuantity = useCartStore((s) => s.updateQuantity);
+  const reconcileCatalog = useCartStore((s) => s.reconcileCatalog);
   const selectedLocation = useLocationStore((s) => s.selectedLocation);
+
+  React.useEffect(() => {
+    if (!mounted) return;
+    if (useCartStore.getState().items.some((i) => i.product.id.startsWith("demo-"))) {
+      fetch("/api/products?limit=50")
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (Array.isArray(data?.products) && data.products.length > 0) {
+            reconcileCatalog(data.products);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [mounted, reconcileCatalog]);
 
   const activeItems = mounted ? items : [];
   const activeLocation = mounted ? selectedLocation : FARM_CLUSTER_LOCATIONS[0];

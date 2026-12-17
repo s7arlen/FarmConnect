@@ -161,7 +161,14 @@ export async function POST(request: NextRequest) {
         });
 
         const response = NextResponse.json({
-          user: { id: user.id, name: user.name, email: user.email, role: user.role },
+          user: {
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            role: user.role,
+            avatar: user.avatar || undefined,
+            farmerId,
+          },
         });
 
         return setSessionCookie(response, token);

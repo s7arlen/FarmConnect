@@ -3,6 +3,7 @@ import { paginationQuerySchema, productSchema } from "@/lib/validations";
 import { requireRole } from "@/lib/auth";
 import { getVerifiedSession } from "@/lib/session-server";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { toIsoDateString } from "@/lib/utils";
 
 export async function GET(request: NextRequest) {
   try {
@@ -35,7 +36,7 @@ export async function GET(request: NextRequest) {
     try {
       const { db } = await import("@/db");
       const { products, farmers, users } = await import("@/db/schema");
-      const { eq, and, ilike } = await import("drizzle-orm");
+      const { eq, and, ilike, desc, asc } = await import("drizzle-orm");
 
       const conditions = [];
       if (category) conditions.push(eq(products.category, category));
@@ -66,6 +67,7 @@ export async function GET(request: NextRequest) {
         .leftJoin(farmers, eq(products.farmerId, farmers.id))
         .leftJoin(users, eq(farmers.userId, users.id))
         .where(conditions.length > 0 ? and(...conditions) : undefined)
+        .orderBy(desc(products.createdAt), asc(products.id))
         .limit(limit)
         .offset((page - 1) * limit);
 
@@ -115,18 +117,20 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Farm profile not found" }, { status: 404 });
       }
 
+      const normalizedHarvestDate = toIsoDateString(result.data.harvestDate);
+
       const [newProduct] = await db
         .insert(products)
         .values({
           farmerId: farmer.id,
           name: result.data.name,
           category: result.data.category,
-          description: result.data.description,
+          description: result.data.description || null,
           price: result.data.price.toString(),
           quantity: result.data.quantity,
           unit: result.data.unit,
           image: result.data.image || null,
-          harvestDate: result.data.harvestDate,
+          harvestDate: normalizedHarvestDate,
           status: result.data.status,
         })
         .returning();
