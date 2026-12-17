@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
-import { Heart, Leaf, Minus, Plus } from "lucide-react";
+import { Heart, Leaf, Minus, Plus, Sparkles } from "lucide-react";
 import { useCartStore } from "@/store/cartStore";
 import { useWishlistStore } from "@/store/wishlistStore";
 import { useTranslation } from "@/store/languageStore";
@@ -76,6 +76,13 @@ export default function ShopFirstProductCard({
             </div>
           )}
         </Link>
+
+        {product.category === "value-added" && (
+          <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-[#FEF3C7]/95 backdrop-blur-sm border border-[#FDE68A] px-2.5 py-0.5 text-[10.5px] font-bold text-[#78350F] shadow-xs pointer-events-none">
+            <Sparkles className="w-3 h-3 text-[#D97706]" aria-hidden="true" />
+            <span>{t("farmCraftedBadge")}</span>
+          </span>
+        )}
 
         <div className="absolute bottom-2 left-2 right-12 flex items-center pointer-events-none">
           <span className="inline-flex items-center max-w-full truncate rounded-full bg-white/95 backdrop-blur-sm border border-[#E5ECE7] px-2.5 py-1 text-[11px] font-medium text-[#122B1D] shadow-xs">

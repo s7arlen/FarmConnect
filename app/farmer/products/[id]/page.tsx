@@ -336,7 +336,7 @@ export default function EditProductPage() {
             </div>
 
             <Input
-              label="Harvest date"
+              label={category === "value-added" ? "Batch / Packed date" : "Harvest date"}
               type="date"
               error={errors.harvestDate?.message}
               {...register("harvestDate")}

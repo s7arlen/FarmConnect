@@ -120,6 +120,18 @@ export interface Translations {
   dairyShort: string;
   herbs: string;
   spices: string;
+  valueAdded: string;
+  valueAddedShort: string;
+  valueAddedSectionTitle: string;
+  valueAddedSectionSubtitle: string;
+  farmCraftedBadge: string;
+  smallBatchLabel: string;
+  batchDateLabel: string;
+  honey: string;
+  jaggery: string;
+  ghee: string;
+  pickles: string;
+  noValueAddedMatches: string;
   other: string;
   sortNearest: string;
   sortPriceAsc: string;
@@ -403,6 +415,19 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     dairyShort: "Dairy",
     herbs: "Herbs & Spices",
     spices: "Spices",
+    valueAdded: "Value-Added Products",
+    valueAddedShort: "Value-Added",
+    valueAddedSectionTitle: "Value-Added Products",
+    valueAddedSectionSubtitle:
+      "Small-batch honey, jaggery, A2 ghee & homemade pickles crafted on local farms",
+    farmCraftedBadge: "Farm-Crafted",
+    smallBatchLabel: "Small-Batch",
+    batchDateLabel: "Batch / Packed",
+    honey: "Honey",
+    jaggery: "Jaggery",
+    ghee: "Ghee",
+    pickles: "Pickles",
+    noValueAddedMatches: "No value-added products match this filter.",
     other: "Other Produce",
     sortNearest: "Nearest",
     sortPriceAsc: "Price: Low to High",
@@ -678,6 +703,19 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     dairyShort: "ಡೈರಿ",
     herbs: "ಮೂಲಿಕೆಗಳು ಮತ್ತು ಮಸಾಲೆಗಳು",
     spices: "ಮಸಾಲೆಗಳು",
+    valueAdded: "ಮೌಲ್ಯವರ್ಧಿತ ಉತ್ಪನ್ನಗಳು",
+    valueAddedShort: "ಮೌಲ್ಯವರ್ಧಿತ",
+    valueAddedSectionTitle: "ಮೌಲ್ಯವರ್ಧಿತ ಕೃಷಿ ಉತ್ಪನ್ನಗಳು",
+    valueAddedSectionSubtitle:
+      "ಸ್ಥಳೀಯ ಫಾರ್ಮ್‌ಗಳಲ್ಲಿ ತಯಾರಿಸಿದ ಶುದ್ಧ ಜೇನುತುಪ್ಪ, ಬೆಲ್ಲ, ತುಪ್ಪ ಮತ್ತು ಉಪ್ಪಿನಕಾಯಿ",
+    farmCraftedBadge: "ಫಾರ್ಮ್ ತಯಾರಿಕೆ",
+    smallBatchLabel: "ಸಣ್ಣ ಬ್ಯಾಚ್",
+    batchDateLabel: "ತಯಾರಿಸಿದ ದಿನಾಂಕ",
+    honey: "ಜೇನುತುಪ್ಪ",
+    jaggery: "ಬೆಲ್ಲ",
+    ghee: "ತುಪ್ಪ",
+    pickles: "ಉಪ್ಪಿನಕಾಯಿ",
+    noValueAddedMatches: "ಈ ಫಿಲ್ಟರ್‌ಗೆ ಯಾವುದೇ ಮೌಲ್ಯವರ್ಧಿತ ಉತ್ಪನ್ನಗಳಿಲ್ಲ.",
     other: "ಇತರೆ ಉತ್ಪನ್ನಗಳು",
     sortNearest: "ಅತ್ಯಂತ ಹತ್ತಿರ",
     sortPriceAsc: "ಕಡಿಮೆ ಬೆಲೆ ಮೊದಲು",
@@ -953,6 +991,19 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     dairyShort: "डेयरी",
     herbs: "जड़ी-बूटियाँ और मसाले",
     spices: "मसाले",
+    valueAdded: "मूल्यवर्धित उत्पाद",
+    valueAddedShort: "मूल्यवर्धित",
+    valueAddedSectionTitle: "मूल्यवर्धित कृषि उत्पाद",
+    valueAddedSectionSubtitle:
+      "स्थानीय खेतों में छोटे बैच में तैयार शुद्ध शहद, गुड़, घी और अचार",
+    farmCraftedBadge: "फार्म-निर्मित",
+    smallBatchLabel: "छोटा बैच",
+    batchDateLabel: "बैच / पैकिंग तिथि",
+    honey: "शहद",
+    jaggery: "गुड़",
+    ghee: "घी",
+    pickles: "अचार",
+    noValueAddedMatches: "इस फ़िल्टर से कोई मूल्यवर्धित उत्पाद नहीं मिला।",
     other: "अन्य उत्पाद",
     sortNearest: "निकटतम",
     sortPriceAsc: "कम कीमत पहले",

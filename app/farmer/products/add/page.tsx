@@ -13,7 +13,9 @@ import {
   Flame,
   Leaf,
   Loader2,
+  Milk,
   Plus,
+  Sparkles,
   Sprout,
   Sun,
   Tractor,
@@ -53,11 +55,28 @@ const HARVEST_CATEGORIES = [
     defaultPhoto:
       "https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=600&q=80",
   },
+  {
+    id: "dairy",
+    label: "Dairy",
+    icon: Milk,
+    defaultPhoto: "/images/categories/dairy.jpg",
+  },
+  {
+    id: "value-added",
+    label: "Value-Added",
+    icon: Sparkles,
+    defaultPhoto: "/images/categories/value-added.jpg",
+  },
 ] as const;
 
-const HARVEST_TIMESTAMPS = [
+const FRESH_TIMESTAMPS = [
   { id: "dawn", label: "Picked Today • 6:00 AM", dawnVerified: true },
   { id: "afternoon", label: "Picked Today • 2:30 PM", dawnVerified: false },
+] as const;
+
+const BATCH_TIMESTAMPS = [
+  { id: "today-batch", label: "Prepared Today • Small Batch", dawnVerified: true },
+  { id: "week-batch", label: "Packed This Week • Farm Batch", dawnVerified: false },
 ] as const;
 
 const UNITS = ["kg", "g", "dozen", "bundle", "piece", "litre", "packet"] as const;
@@ -97,6 +116,7 @@ export default function AddProductPage() {
   const previewImage = watch("image");
   const watchedPrice = Number(watch("price"));
   const watchedQuantity = Number(watch("quantity"));
+  const isValueAdded = selectedCategory === "value-added";
 
   const estimatedTotal =
     Number.isFinite(watchedPrice) &&
@@ -110,13 +130,43 @@ export default function AddProductPage() {
     HARVEST_CATEGORIES.find((c) => c.id === selectedCategory) ||
     HARVEST_CATEGORIES[0];
   const ActiveCategoryIcon = activeCategoryObj.icon || Sprout;
-  const currentTimestamp = HARVEST_TIMESTAMPS[timestampIdx];
+  const activeTimestamps = isValueAdded ? BATCH_TIMESTAMPS : FRESH_TIMESTAMPS;
+  const currentTimestamp = activeTimestamps[timestampIdx];
 
   function handleSelectCategory(catId: (typeof HARVEST_CATEGORIES)[number]["id"]) {
+    const prevName = watch("name");
+    const prevDesc = watch("description");
     setValue("category", catId, { shouldValidate: true });
     if (!customPhotoUsed) {
       const cat = HARVEST_CATEGORIES.find((c) => c.id === catId);
       if (cat) setValue("image", cat.defaultPhoto, { shouldValidate: true });
+    }
+    if (catId === "value-added") {
+      if (prevName === "Fresh Red Tomatoes") {
+        setValue("name", "Raw Wild Forest Honey", { shouldValidate: true });
+      }
+      if (prevDesc === "Picked fresh at dawn and packed directly at the farm.") {
+        setValue(
+          "description",
+          "Small-batch farm-crafted product prepared naturally with zero preservatives.",
+          { shouldValidate: true }
+        );
+      }
+      if (selectedUnit === "kg") {
+        setValue("unit", "g", { shouldValidate: true });
+      }
+    } else {
+      if (prevName === "Raw Wild Forest Honey") {
+        setValue("name", "Fresh Red Tomatoes", { shouldValidate: true });
+      }
+      if (
+        prevDesc ===
+        "Small-batch farm-crafted product prepared naturally with zero preservatives."
+      ) {
+        setValue("description", "Picked fresh at dawn and packed directly at the farm.", {
+          shouldValidate: true,
+        });
+      }
     }
   }
 
@@ -176,11 +226,15 @@ export default function AddProductPage() {
       });
 
       if (response.ok) {
-        toast.success("Harvest published to marketplace!");
+        toast.success(
+          isValueAdded
+            ? "Value-added product published to marketplace!"
+            : "Harvest published to marketplace!"
+        );
         router.push("/farmer/dashboard");
       } else {
         const err = await response.json().catch(() => ({}));
-        toast.error(err.error || "Failed to publish harvest");
+        toast.error(err.error || "Failed to publish listing");
       }
     } catch {
       toast.error("Network error while publishing harvest. Please try again.");
@@ -193,7 +247,7 @@ export default function AddProductPage() {
     <div className="w-full max-w-[440px] mx-auto min-h-dvh lg:min-h-0 bg-[#F8FAF8] lg:my-6 lg:rounded-[28px] lg:border lg:border-[#E5ECE7] lg:shadow-sm lg:overflow-hidden pb-8">
       {/* Topographic Deep-Emerald Header */}
       <TopographicEmeraldHeader
-        title="List New Harvest"
+        title={isValueAdded ? "List Value-Added Product" : "List New Harvest"}
         backHref="/farmer/dashboard"
         backLabel="Back to Farmer Dashboard"
         centered
@@ -202,11 +256,11 @@ export default function AddProductPage() {
       <form onSubmit={handleSubmit(onSubmit)} className="pt-4 space-y-4" noValidate>
         {/* 1. Harvest Photos Card */}
         <section
-          aria-label="Harvest Photos"
+          aria-label={isValueAdded ? "Product Photos" : "Harvest Photos"}
           className="mx-4 bg-white rounded-2xl border border-[#E5ECE7] p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)]"
         >
           <span className="block text-[11px] font-bold uppercase tracking-wider text-[#526358] mb-3">
-            Harvest Photos
+            {isValueAdded ? "Product Photos" : "Harvest Photos"}
           </span>
 
           <div className="flex items-center gap-3 flex-wrap">
@@ -256,11 +310,17 @@ export default function AddProductPage() {
               <span>Add Photo</span>
             </button>
 
-            {/* Dawn Pick Verified Gold Pill */}
+            {/* Dawn Pick Verified / Farm-Crafted Gold Pill */}
             {currentTimestamp.dawnVerified && (
               <span className="ml-auto rounded-full bg-[#FDE68A]/80 text-[#78350F] text-[11px] font-semibold px-3 py-1.5 inline-flex items-center gap-1 flex-shrink-0">
-                <Sun className="w-3.5 h-3.5 text-[#D97706]" aria-hidden="true" />
-                <span>Dawn Pick Verified</span>
+                {isValueAdded ? (
+                  <Sparkles className="w-3.5 h-3.5 text-[#D97706]" aria-hidden="true" />
+                ) : (
+                  <Sun className="w-3.5 h-3.5 text-[#D97706]" aria-hidden="true" />
+                )}
+                <span>
+                  {isValueAdded ? "Small-Batch Farm-Crafted" : "Dawn Pick Verified"}
+                </span>
               </span>
             )}
           </div>
@@ -315,13 +375,13 @@ export default function AddProductPage() {
           aria-label="Produce Details"
           className="mx-4 bg-white rounded-2xl border border-[#E5ECE7] p-4 space-y-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)]"
         >
-          {/* Produce Name */}
+          {/* Produce / Product Name */}
           <div>
             <label
               htmlFor="harvest-name"
               className="block text-xs font-semibold text-[#526358] mb-1.5"
             >
-              Produce Name
+              {isValueAdded ? "Product Name" : "Produce Name"}
             </label>
             <div className="relative">
               <span className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-[#1B5E20]">
@@ -330,7 +390,11 @@ export default function AddProductPage() {
               <input
                 id="harvest-name"
                 type="text"
-                placeholder="e.g. Fresh Red Tomatoes"
+                placeholder={
+                  isValueAdded
+                    ? "e.g. Raw Forest Honey, Organic Jaggery, A2 Ghee"
+                    : "e.g. Fresh Red Tomatoes"
+                }
                 aria-invalid={!!errors.name}
                 {...register("name")}
                 className={cn(
@@ -419,15 +483,45 @@ export default function AddProductPage() {
             </div>
           </div>
 
-          {/* Harvest Timestamp */}
+          {/* Description */}
+          <div>
+            <label
+              htmlFor="harvest-description"
+              className="block text-xs font-semibold text-[#526358] mb-1.5"
+            >
+              {isValueAdded ? "Ingredients & Process Notes" : "Description"}
+            </label>
+            <textarea
+              id="harvest-description"
+              rows={2}
+              placeholder={
+                isValueAdded
+                  ? "e.g. Unfiltered wild forest honey packed in 500 g glass jars, zero added sugar."
+                  : "Picked fresh at dawn and packed directly at the farm."
+              }
+              aria-invalid={!!errors.description}
+              {...register("description")}
+              className={cn(
+                "w-full px-4 py-2.5 rounded-2xl bg-white border text-sm font-medium text-[#122B1D] placeholder:text-[#7D8C83] focus:outline-none focus:border-[#1B5E20] focus:ring-1 focus:ring-[#1B5E20] transition-colors",
+                errors.description ? "border-red-500" : "border-[#DCE5DF]"
+              )}
+            />
+            {errors.description && (
+              <p className="text-xs text-red-600 mt-1 px-2 font-medium">
+                {errors.description.message}
+              </p>
+            )}
+          </div>
+
+          {/* Harvest / Batch Timestamp */}
           <div>
             <span className="block text-xs font-semibold text-[#526358] mb-1.5">
-              Harvest Timestamp
+              {isValueAdded ? "Batch Prepared Timestamp" : "Harvest Timestamp"}
             </span>
             <button
               type="button"
               onClick={() =>
-                setTimestampIdx((idx) => (idx + 1) % HARVEST_TIMESTAMPS.length)
+                setTimestampIdx((idx) => (idx + 1) % activeTimestamps.length)
               }
               className="w-full rounded-2xl border-2 border-[#1B5E20] bg-[#E8F3EA]/70 px-4 py-3 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
             >
@@ -470,17 +564,23 @@ export default function AddProductPage() {
             disabled={loading}
             className="w-full rounded-full bg-[#1B5E20] hover:bg-[#144718] active:scale-[0.99] text-white font-semibold text-[15px] py-4 shadow-sm flex items-center justify-center gap-2 transition-all disabled:opacity-60 disabled:pointer-events-none cursor-pointer"
           >
-            {loading ? (
-              <>
-                <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
-                <span>Publishing Harvest...</span>
-              </>
-            ) : (
-              <>
-                <span>Publish Harvest to Marketplace</span>
-                <ArrowRight className="w-4 h-4 stroke-[2.2]" aria-hidden="true" />
-              </>
-            )}
+              {loading ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
+                  <span>
+                    {isValueAdded ? "Publishing Product..." : "Publishing Harvest..."}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span>
+                    {isValueAdded
+                      ? "Publish Value-Added Product"
+                      : "Publish Harvest to Marketplace"}
+                  </span>
+                  <ArrowRight className="w-4 h-4 stroke-[2.2]" aria-hidden="true" />
+                </>
+              )}
           </button>
         </div>
       </form>

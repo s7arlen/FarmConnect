@@ -16,6 +16,7 @@ import {
   Package,
   Leaf,
   Heart,
+  Sparkles,
 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -203,8 +204,15 @@ export default function ProductDetailPage() {
           className="space-y-5"
         >
           <div className="flex flex-wrap gap-2">
-            {product.harvestDate && (
-              <Badge variant="fresh">✓ {formatHarvestDate(product.harvestDate)}</Badge>
+            {product.category === "value-added" ? (
+              <Badge className="bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A] gap-1">
+                <Sparkles className="w-3 h-3 text-[#D97706]" aria-hidden="true" />
+                Small-Batch • Farm-Crafted
+              </Badge>
+            ) : (
+              product.harvestDate && (
+                <Badge variant="fresh">✓ {formatHarvestDate(product.harvestDate)}</Badge>
+              )
             )}
             {product.status === "LIMITED" && <Badge variant="limited">Limited Stock</Badge>}
             {product.farmerVerified && (
@@ -239,7 +247,7 @@ export default function ProductDetailPage() {
               <div className="bg-brand-light rounded-xl p-3">
                 <div className="flex items-center gap-1.5 text-xs text-brand-muted mb-1">
                   <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
-                  Harvest Date
+                  {product.category === "value-added" ? "Batch / Packed Date" : "Harvest Date"}
                 </div>
                 <p className="font-semibold text-brand-text">
                   {formatDate(product.harvestDate)}

@@ -16,12 +16,14 @@ import {
   Milk,
   Search,
   ShoppingCart,
+  Sparkles,
   Sun,
   Wheat,
   X,
 } from "lucide-react";
 import ShopFirstHeader from "@/components/home/ShopFirstHeader";
 import ShopFirstProductCard from "@/components/home/ShopFirstProductCard";
+import ValueAddedProductsSection from "@/components/home/ValueAddedProductsSection";
 import InstallButton from "@/components/pwa/InstallButton";
 import LanguageSwitcher from "@/components/shared/LanguageSwitcher";
 import { BrandLogo } from "@/components/shared/BrandLogo";
@@ -36,7 +38,14 @@ import { calculateDistance, cn } from "@/lib/utils";
 import { toast } from "sonner";
 import type { Product } from "@/types/product";
 
-type CategoryTabId = "all" | "vegetables" | "fruits" | "grains" | "spices" | "dairy";
+type CategoryTabId =
+  | "all"
+  | "vegetables"
+  | "fruits"
+  | "grains"
+  | "spices"
+  | "dairy"
+  | "value-added";
 
 interface CategoryTab {
   id: Exclude<CategoryTabId, "all">;
@@ -82,6 +91,13 @@ const CATEGORY_TABS: CategoryTab[] = [
     icon: Milk,
     iconColor: "text-sky-600",
   },
+  {
+    id: "value-added",
+    label: "Value-Added",
+    matchCategories: ["value-added"],
+    icon: Sparkles,
+    iconColor: "text-amber-600",
+  },
 ];
 
 export default function ShopFirstMarketplaceHome() {
@@ -100,6 +116,7 @@ export default function ShopFirstMarketplaceHome() {
     grains: t("grainsShort"),
     spices: t("spices"),
     dairy: t("dairyShort"),
+    "value-added": t("valueAddedShort"),
   };
 
   const activeUser = mounted ? user : null;
@@ -129,20 +146,45 @@ export default function ShopFirstMarketplaceHome() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/products?limit=24")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!active || !Array.isArray(data?.products) || data.products.length === 0) {
+    Promise.allSettled([
+      fetch("/api/products?limit=24").then((res) => (res.ok ? res.json() : null)),
+      fetch("/api/products?category=value-added&limit=12").then((res) =>
+        res.ok ? res.json() : null
+      ),
+    ])
+      .then(([allResult, valueAddedResult]) => {
+        if (!active) return;
+
+        const allRows =
+          allResult.status === "fulfilled" && Array.isArray(allResult.value?.products)
+            ? allResult.value.products
+            : [];
+        const valueAddedRows =
+          valueAddedResult.status === "fulfilled" &&
+          Array.isArray(valueAddedResult.value?.products)
+            ? valueAddedResult.value.products
+            : [];
+
+        const combinedRaw = [...allRows, ...valueAddedRows];
+        if (combinedRaw.length === 0) {
           return;
         }
-        const apiProducts: Product[] = data.products.map(
-          (p: Product & { price: string | number; mrp?: string | number }) => ({
-            ...p,
-            price: Number(p.price),
-            mrp: p.mrp ? Number(p.mrp) : undefined,
-          })
-        );
-        // Supplement any empty category tabs (e.g., Spices/Dairy) from DEMO_PRODUCTS
+
+        const dedupedMap = new Map<string, Product>();
+        for (const p of combinedRaw as Array<
+          Product & { price: string | number; mrp?: string | number }
+        >) {
+          if (!dedupedMap.has(p.id)) {
+            dedupedMap.set(p.id, {
+              ...p,
+              price: Number(p.price),
+              mrp: p.mrp ? Number(p.mrp) : undefined,
+            });
+          }
+        }
+        const apiProducts = Array.from(dedupedMap.values());
+
+        // Supplement any empty category tabs (e.g., Spices/Dairy/Value-Added) from DEMO_PRODUCTS
         const apiCategories = new Set(
           apiProducts.map((p) => p.category.toLowerCase())
         );
@@ -196,6 +238,12 @@ export default function ShopFirstMarketplaceHome() {
       return matchesCategory && matchesSearch;
     });
   }, [enrichedProducts, activeCategory, searchQuery]);
+
+  const valueAddedProducts = useMemo(() => {
+    return enrichedProducts.filter(
+      (product) => product.category.toLowerCase() === "value-added"
+    );
+  }, [enrichedProducts]);
 
   function handleCategoryClick(tabId: Exclude<CategoryTabId, "all">) {
     setActiveCategory((prev) => (prev === tabId ? "all" : tabId));
@@ -601,6 +649,9 @@ export default function ShopFirstMarketplaceHome() {
             </div>
           )}
         </section>
+
+        {/* Value-Added Farm Products Section (Honey, Jaggery, Ghee, Pickles) */}
+        <ValueAddedProductsSection products={valueAddedProducts} />
       </div>
     </div>
   );

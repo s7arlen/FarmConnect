@@ -22,6 +22,7 @@ import {
   Heart,
   Plus,
   Minus,
+  Sparkles,
 } from "lucide-react";
 import {
   Select,
@@ -54,6 +55,7 @@ const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>
   roots: Carrot,
   dairy: Milk,
   herbs: Flower2,
+  "value-added": Sparkles,
   other: Sprout,
 };
 
@@ -100,24 +102,34 @@ function ExploreContent() {
     let active = true;
     async function loadCatalog() {
       try {
-        const [prodRes, farmRes] = await Promise.all([
+        const [prodRes, valueAddedRes, farmRes] = await Promise.all([
           fetch("/api/products?limit=50"),
+          fetch("/api/products?category=value-added&limit=12"),
           fetch("/api/farmers?limit=30"),
         ]);
         if (!active) return;
+        const rawRows: Array<
+          Product & {
+            price: string | number;
+            createdAt: string | Date;
+            updatedAt?: string | Date;
+            farmerLat?: number | null;
+            farmerLng?: number | null;
+          }
+        > = [];
         if (prodRes.ok) {
           const data = await prodRes.json();
-          if (Array.isArray(data.products) && data.products.length > 0) {
-            const normalized: Product[] = data.products.map(
-              (
-                p: Product & {
-                  price: string | number;
-                  createdAt: string | Date;
-                  updatedAt?: string | Date;
-                  farmerLat?: number | null;
-                  farmerLng?: number | null;
-                }
-              ) => ({
+          if (Array.isArray(data.products)) rawRows.push(...data.products);
+        }
+        if (valueAddedRes.ok) {
+          const vData = await valueAddedRes.json();
+          if (Array.isArray(vData.products)) rawRows.push(...vData.products);
+        }
+        if (rawRows.length > 0) {
+          const deduped = new globalThis.Map<string, Product>();
+          for (const p of rawRows) {
+            if (!deduped.has(p.id)) {
+              deduped.set(p.id, {
                 ...p,
                 price: Number(p.price),
                 createdAt: new Date(p.createdAt),
@@ -131,10 +143,17 @@ function ExploreContent() {
                         p.farmerLng
                       )
                     : p.distanceKm,
-              })
-            );
-            setProducts(normalized);
+              });
+            }
           }
+          const normalized = Array.from(deduped.values());
+          const apiCategories = new Set(
+            normalized.map((p) => p.category.toLowerCase())
+          );
+          const missingDemo = DEMO_PRODUCTS.filter(
+            (demo) => !apiCategories.has(demo.category.toLowerCase())
+          );
+          setProducts([...normalized, ...missingDemo]);
         }
         if (farmRes.ok) {
           const fData = await farmRes.json();
@@ -184,6 +203,7 @@ function ExploreContent() {
       roots: "roots",
       dairy: "dairy",
       herbs: "herbs",
+      "value-added": "valueAddedShort",
       other: "other",
     };
     return keyMap[id] ? t(keyMap[id]) : fallback;

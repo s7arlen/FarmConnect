@@ -24,6 +24,7 @@ import {
   Milk,
   Plus,
   Minus,
+  Sparkles,
 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -80,6 +81,13 @@ const CATEGORY_SHORTCUTS = [
     cardClass: "bg-[#F0F7FF] border-[#D6E8FF]",
     iconClass: "text-[#1D4ED8]",
   },
+  {
+    labelKey: "valueAddedShort" as const,
+    Icon: Sparkles,
+    slug: "value-added",
+    cardClass: "bg-[#FEF3C7]/60 border-[#FDE68A]",
+    iconClass: "text-[#B45309]",
+  },
 ];
 
 export default function BuyerDashboardPage() {
@@ -105,30 +113,38 @@ export default function BuyerDashboardPage() {
     let active = true;
     async function loadDashboard() {
       try {
-        const [prodRes, farmRes, ordRes] = await Promise.all([
+        const [prodRes, valueAddedRes, farmRes, ordRes] = await Promise.all([
           fetch("/api/products?limit=24"),
+          fetch("/api/products?category=value-added&limit=12"),
           fetch("/api/farmers?limit=8"),
           fetch("/api/orders?limit=10"),
         ]);
         if (!active) return;
 
+        const allApiRaw: Array<Product & { price: string | number }> = [];
         if (prodRes.ok) {
           const data = await prodRes.json();
-          if (Array.isArray(data.products) && data.products.length > 0) {
-            const apiProducts: Product[] = data.products.map(
-              (p: Product & { price: string | number }) => ({
-                ...p,
-                price: Number(p.price),
-              })
-            );
-            const apiCategories = new Set(
-              apiProducts.map((p) => p.category.toLowerCase())
-            );
-            const missingDemo = DEMO_PRODUCTS.filter(
-              (demo) => !apiCategories.has(demo.category.toLowerCase())
-            );
-            setProducts([...apiProducts, ...missingDemo]);
+          if (Array.isArray(data.products)) allApiRaw.push(...data.products);
+        }
+        if (valueAddedRes.ok) {
+          const vData = await valueAddedRes.json();
+          if (Array.isArray(vData.products)) allApiRaw.push(...vData.products);
+        }
+        if (allApiRaw.length > 0) {
+          const deduped = new Map<string, Product>();
+          for (const p of allApiRaw) {
+            if (!deduped.has(p.id)) {
+              deduped.set(p.id, { ...p, price: Number(p.price) });
+            }
           }
+          const apiProducts = Array.from(deduped.values());
+          const apiCategories = new Set(
+            apiProducts.map((p) => p.category.toLowerCase())
+          );
+          const missingDemo = DEMO_PRODUCTS.filter(
+            (demo) => !apiCategories.has(demo.category.toLowerCase())
+          );
+          setProducts([...apiProducts, ...missingDemo]);
         }
         if (farmRes.ok) {
           const data = await farmRes.json();
@@ -173,15 +189,25 @@ export default function BuyerDashboardPage() {
   const bulkHref =
     activeUser?.role === "BULK_BUYER" ? "/bulk-buyer/requirements/create" : "/buyer/bulk";
 
+  const freshProduceProducts = useMemo(
+    () => products.filter((p) => p.category.toLowerCase() !== "value-added"),
+    [products]
+  );
+
+  const valueAddedProducts = useMemo(
+    () => products.filter((p) => p.category.toLowerCase() === "value-added"),
+    [products]
+  );
+
   const featuredProduct = useMemo(() => {
-    const onion = products.find((p) => p.name.toLowerCase().includes("onion"));
-    return onion || products[0];
-  }, [products]);
+    const onion = freshProduceProducts.find((p) => p.name.toLowerCase().includes("onion"));
+    return onion || freshProduceProducts[0] || products[0];
+  }, [freshProduceProducts, products]);
 
   const secondaryProducts = useMemo(() => {
     if (!featuredProduct) return [];
-    return products.filter((p) => p.id !== featuredProduct.id).slice(0, 4);
-  }, [products, featuredProduct]);
+    return freshProduceProducts.filter((p) => p.id !== featuredProduct.id).slice(0, 4);
+  }, [freshProduceProducts, featuredProduct]);
 
   function getQty(productId: string) {
     if (!mounted) return 0;
@@ -384,7 +410,7 @@ export default function BuyerDashboardPage() {
             </Link>
           </div>
 
-          <div className="flex gap-2.5 overflow-x-auto no-scrollbar sm:grid sm:grid-cols-5 sm:gap-3.5 pb-1">
+          <div className="flex gap-2.5 overflow-x-auto no-scrollbar sm:grid sm:grid-cols-6 sm:gap-3 pb-1">
             {CATEGORY_SHORTCUTS.map((cat) => {
               const Icon = cat.Icon;
               return (
@@ -622,6 +648,114 @@ export default function BuyerDashboardPage() {
             </div>
           )}
         </section>
+
+        {/* Value-Added Products Section */}
+        {valueAddedProducts.length > 0 && (
+          <section className="px-4 lg:px-8 mt-7">
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <h2 className="text-lg font-bold text-[#122B1D] flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-[#D97706]" aria-hidden="true" />
+                  {t("valueAddedSectionTitle")}
+                </h2>
+                <p className="text-xs text-[#526358] line-clamp-1">
+                  {t("valueAddedSectionSubtitle")}
+                </p>
+              </div>
+              <Link
+                href="/buyer/explore?category=value-added"
+                className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-[#1B5E20] hover:underline flex-shrink-0"
+              >
+                {t("seeAll")}
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+              {valueAddedProducts.slice(0, 4).map((product) => {
+                const qty = getQty(product.id);
+                return (
+                  <div
+                    key={product.id}
+                    className="bg-white rounded-2xl border border-[#EAE2CE] overflow-hidden shadow-xs flex flex-col"
+                  >
+                    <Link
+                      href={`/buyer/products/${product.id}`}
+                      className="relative aspect-[4/3] bg-[#FFFBEB] block"
+                    >
+                      {product.image && !imgErrors[product.id] ? (
+                        <Image
+                          src={product.image}
+                          alt={product.name}
+                          fill
+                          sizes="(max-width: 640px) 50vw, 25vw"
+                          className="object-cover"
+                          onError={() =>
+                            setImgErrors((prev) => ({ ...prev, [product.id]: true }))
+                          }
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-[#B45309]">
+                          <Sparkles className="w-7 h-7 opacity-60" />
+                        </div>
+                      )}
+                      <span className="absolute top-2 left-2 rounded-full bg-[#FEF3C7]/95 border border-[#FDE68A] px-2 py-0.5 text-[10px] font-bold text-[#78350F]">
+                        {t("farmCraftedBadge")}
+                      </span>
+                    </Link>
+                    <div className="p-3 flex-1 flex flex-col justify-between">
+                      <div>
+                        <Link
+                          href={`/buyer/products/${product.id}`}
+                          className="font-bold text-xs sm:text-sm text-[#122B1D] line-clamp-1 hover:text-[#1B5E20]"
+                        >
+                          {product.name}
+                        </Link>
+                        <p className="text-[11px] text-[#526358] truncate mt-0.5">
+                          {product.packSize || `1 ${product.unit}`} • {product.farmName || t("localFarm")}
+                        </p>
+                      </div>
+                      <div className="mt-2.5 flex items-center justify-between gap-1.5">
+                        <span className="text-xs sm:text-sm font-extrabold text-[#122B1D]">
+                          ₹{product.price}
+                        </span>
+
+                        {qty === 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => addItem(product, 1)}
+                            className="inline-flex items-center gap-0.5 rounded-full bg-[#388E3C] hover:bg-[#2E7D32] text-white text-[11px] font-semibold px-2.5 py-1 transition-colors"
+                          >
+                            <Plus className="w-3 h-3" aria-hidden="true" />
+                            {t("addShort")}
+                          </button>
+                        ) : (
+                          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#388E3C] text-white px-2 py-0.5 text-[11px] font-bold">
+                            <button
+                              type="button"
+                              onClick={() => handleStepperDecrement(product.id, qty)}
+                              aria-label={`Decrease quantity of ${product.name}`}
+                            >
+                              <Minus className="w-3 h-3" />
+                            </button>
+                            <span>{qty}</span>
+                            <button
+                              type="button"
+                              onClick={() => addItem(product, 1)}
+                              aria-label={`Increase quantity of ${product.name}`}
+                            >
+                              <Plus className="w-3 h-3" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {/* Nearby Verified Farmers */}
         <section className="px-4 lg:px-8 mt-8">

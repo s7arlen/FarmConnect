@@ -26,6 +26,7 @@ import {
   Minus,
   Check,
   Leaf,
+  Sparkles,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { BrandLogo } from "@/components/shared/BrandLogo";
@@ -45,11 +46,24 @@ export interface BuyerUserSummary {
   avatar?: string;
 }
 
-type DesktopCategoryId = "all" | "vegetables" | "fruits" | "grains" | "leafy" | "dairy";
+type DesktopCategoryId =
+  | "all"
+  | "vegetables"
+  | "fruits"
+  | "grains"
+  | "leafy"
+  | "dairy"
+  | "value-added";
 
 const DESKTOP_CATEGORIES: Array<{
   id: Exclude<DesktopCategoryId, "all">;
-  labelKey: "vegetables" | "fruits" | "grainsShort" | "leafy" | "dairyShort";
+  labelKey:
+    | "vegetables"
+    | "fruits"
+    | "grainsShort"
+    | "leafy"
+    | "dairyShort"
+    | "valueAddedShort";
   image: string;
   matchCategories: string[];
 }> = [
@@ -82,6 +96,12 @@ const DESKTOP_CATEGORIES: Array<{
     labelKey: "dairyShort",
     image: "/images/categories/dairy.jpg",
     matchCategories: ["dairy"],
+  },
+  {
+    id: "value-added",
+    labelKey: "valueAddedShort",
+    image: "/images/categories/value-added.jpg",
+    matchCategories: ["value-added"],
   },
 ];
 
@@ -185,6 +205,21 @@ export default function BuyerDesktopDashboard({
       })
       .slice(0, 5);
   }, [products, selectedCategory, searchQuery]);
+
+  const valueAddedProducts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return products
+      .filter((p) => {
+        if (p.category.toLowerCase() !== "value-added") return false;
+        if (!q) return true;
+        return (
+          p.name.toLowerCase().includes(q) ||
+          (p.farmName && p.farmName.toLowerCase().includes(q)) ||
+          (p.description && p.description.toLowerCase().includes(q))
+        );
+      })
+      .slice(0, 5);
+  }, [products, searchQuery]);
 
   function handleCategoryClick(catId: Exclude<DesktopCategoryId, "all">) {
     setSelectedCategory((prev) => (prev === catId ? "all" : catId));
@@ -510,7 +545,9 @@ export default function BuyerDesktopDashboard({
                         </Link>
 
                         <span className="absolute top-2.5 left-2.5 max-w-[calc(100%-3.25rem)] truncate bg-white/95 backdrop-blur-xs text-[#1B5E20] text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full shadow-xs pointer-events-none">
-                          ✓ {t("harvestedToday")} • {farmLabel}
+                          {product.category === "value-added"
+                            ? `★ ${t("farmCraftedBadge")} • ${farmLabel}`
+                            : `✓ ${t("harvestedToday")} • ${farmLabel}`}
                         </span>
 
                         <button
@@ -611,6 +648,155 @@ export default function BuyerDesktopDashboard({
               </div>
             )}
           </section>
+
+          {/* 2b. Value-Added Farm Products (Honey, Jaggery, Ghee, Pickles) */}
+          {valueAddedProducts.length > 0 && (
+            <section aria-label={t("valueAddedSectionTitle")}>
+              <div className="flex items-end justify-between mb-4">
+                <div>
+                  <h2 className="text-lg font-bold text-[#122B1D] flex items-center gap-2">
+                    <Sparkles className="w-5 h-5 text-[#D97706]" aria-hidden="true" />
+                    {t("valueAddedSectionTitle")}
+                  </h2>
+                  <p className="text-xs text-[#526358] mt-0.5">
+                    {t("valueAddedSectionSubtitle")}
+                  </p>
+                </div>
+                <Link
+                  href="/buyer/explore?category=value-added"
+                  className="text-xs font-semibold text-[#1B5E20] hover:underline"
+                >
+                  {t("seeAll")} →
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-4 xl:grid-cols-5 gap-4">
+                {valueAddedProducts.map((product) => {
+                  const qty = getQty(product.id);
+                  const wishlisted = isWishlisted(product.id);
+                  const farmLabel = product.farmName || "Local Farm";
+                  const distanceText =
+                    typeof product.distanceKm === "number"
+                      ? `${product.distanceKm.toFixed(1)} km`
+                      : "1.5 km";
+
+                  return (
+                    <article
+                      key={product.id}
+                      className="bg-white rounded-2xl border border-[#EAE2CE] overflow-hidden shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between"
+                    >
+                      <div className="relative aspect-[4/3] bg-[#FFFBEB] overflow-hidden">
+                        <Link
+                          href={`/buyer/products/${product.id}`}
+                          className="block w-full h-full"
+                        >
+                          {product.image && !imgErrors[product.id] ? (
+                            <Image
+                              src={product.image}
+                              alt={product.name}
+                              fill
+                              sizes="240px"
+                              className="object-cover hover:scale-105 transition-transform duration-300"
+                              onError={() =>
+                                setImgErrors((prev) => ({
+                                  ...prev,
+                                  [product.id]: true,
+                                }))
+                              }
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-[#B45309]">
+                              <Sparkles className="w-8 h-8 opacity-70" />
+                            </div>
+                          )}
+                        </Link>
+
+                        <span className="absolute top-2.5 left-2.5 max-w-[calc(100%-3.25rem)] truncate bg-[#FEF3C7]/95 backdrop-blur-xs text-[#78350F] border border-[#FDE68A] text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full shadow-xs pointer-events-none">
+                          ★ {t("farmCraftedBadge")} • {farmLabel}
+                        </span>
+
+                        <button
+                          type="button"
+                          onClick={() => onToggleWishlist(product)}
+                          aria-label={
+                            wishlisted
+                              ? `Remove ${product.name} from wishlist`
+                              : `Save ${product.name} to wishlist`
+                          }
+                          className="absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-white/90 hover:bg-white shadow-xs flex items-center justify-center transition-colors cursor-pointer"
+                        >
+                          <Heart
+                            className={cn(
+                              "w-3.5 h-3.5",
+                              wishlisted
+                                ? "fill-red-500 text-red-500"
+                                : "text-[#526358]"
+                            )}
+                            aria-hidden="true"
+                          />
+                        </button>
+                      </div>
+
+                      <div className="p-3.5 flex-1 flex flex-col justify-between">
+                        <div>
+                          <Link
+                            href={`/buyer/products/${product.id}`}
+                            className="text-sm font-bold text-[#122B1D] line-clamp-1 hover:text-[#1B5E20] transition-colors"
+                          >
+                            {product.name}
+                          </Link>
+                          <p className="text-xs text-[#526358] mt-0.5">
+                            {product.packSize || `1 ${product.unit || "kg"}`}
+                          </p>
+                        </div>
+
+                        <div className="mt-3 flex items-center justify-between gap-2">
+                          <span className="text-[15px] font-extrabold text-[#122B1D]">
+                            ₹{Number(product.price).toFixed(2)}
+                          </span>
+
+                          {qty === 0 ? (
+                            <button
+                              type="button"
+                              onClick={() => onAddItem(product)}
+                              className="rounded-full bg-[#388E3C] hover:bg-[#2E7D32] text-white text-xs font-semibold px-3.5 py-1.5 inline-flex items-center gap-1 transition-colors cursor-pointer"
+                            >
+                              <Plus className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />
+                              {t("addShort")}
+                            </button>
+                          ) : (
+                            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#388E3C] text-white px-2.5 py-1 text-xs font-bold">
+                              <button
+                                type="button"
+                                onClick={() => onDecrementItem(product.id, qty)}
+                                aria-label={`Decrease quantity of ${product.name}`}
+                                className="hover:opacity-80 cursor-pointer"
+                              >
+                                <Minus className="w-3 h-3" />
+                              </button>
+                              <span className="min-w-[14px] text-center">{qty}</span>
+                              <button
+                                type="button"
+                                onClick={() => onAddItem(product)}
+                                aria-label={`Increase quantity of ${product.name}`}
+                                className="hover:opacity-80 cursor-pointer"
+                              >
+                                <Plus className="w-3 h-3" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        <p className="mt-2.5 text-[11px] text-[#526358] truncate">
+                          {farmLabel} • {distanceText} {t("away")}
+                        </p>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          )}
 
           {/* 3. Nearby Local Farms (4-Column Verified Grower Cards) */}
           <section aria-label="Nearby Local Farms">
