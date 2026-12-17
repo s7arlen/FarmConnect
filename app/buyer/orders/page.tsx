@@ -30,8 +30,8 @@ export default function OrdersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  async function loadOrders() {
-    setLoading(true);
+  async function loadOrders(showSpinner = true) {
+    if (showSpinner) setLoading(true);
     setError(null);
 
     let localOrders: Order[] = [];
@@ -74,13 +74,27 @@ export default function OrdersPage() {
         setError("Network error while loading orders.");
       }
     } finally {
-      setLoading(false);
+      if (showSpinner) setLoading(false);
     }
   }
 
   useEffect(() => {
-    loadOrders();
+    loadOrders(true);
   }, []);
+
+  useEffect(() => {
+    const hasActive = orders.some((o) =>
+      ["REQUESTED", "ACCEPTED", "PREPARING", "READY"].includes(o.status)
+    );
+    if (!hasActive) return;
+
+    const timer = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+        void loadOrders(false);
+      }
+    }, 12000);
+    return () => clearInterval(timer);
+  }, [orders]);
 
   const filtered = orders.filter((order) => {
     if (activeTab === "All") return true;
@@ -117,7 +131,7 @@ export default function OrdersPage() {
       {loading ? (
         <PageLoader />
       ) : error ? (
-        <ErrorState description={error} onRetry={loadOrders} />
+        <ErrorState description={error} onRetry={() => loadOrders(true)} />
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={<ClipboardList className="w-8 h-8" />}
@@ -150,6 +164,16 @@ export default function OrdersPage() {
                       {order.items && order.items.length > 0 && (
                         <p className="text-xs text-brand-muted mt-1 truncate">
                           {order.items.map((i) => i.productName).filter(Boolean).join(", ")}
+                        </p>
+                      )}
+                      {order.status === "REQUESTED" && (
+                        <p className="text-xs font-medium text-amber-700 mt-1">
+                          Waiting for farmer approval before confirmation
+                        </p>
+                      )}
+                      {order.status === "ACCEPTED" && (
+                        <p className="text-xs font-medium text-emerald-700 mt-1">
+                          Confirmed by farm — harvest packing starting soon
                         </p>
                       )}
                     </div>

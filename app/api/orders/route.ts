@@ -238,8 +238,8 @@ export async function POST(request: NextRequest) {
         await createNotification({
           userId: farmerOwner.userId,
           type: "ORDER_PLACED",
-          title: "New Harvest Order Received",
-          message: `${session.name || "A buyer"} placed an order for ₹${order.totalAmount}.`,
+          title: "New Order Request Received",
+          message: `${session.name || "A buyer"} requested an order (#FC-${order.id.slice(-4).toUpperCase()}) for ₹${order.totalAmount}. Approve to confirm.`,
         });
       }
 

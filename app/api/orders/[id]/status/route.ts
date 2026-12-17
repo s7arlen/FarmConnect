@@ -55,6 +55,7 @@ export async function PATCH(
         paymentChanged: boolean;
         nextPaymentStatus: string;
         farmerUserId?: string;
+        farmName?: string;
       };
       try {
         txOutcome = await db.transaction(async (tx) => {
@@ -157,7 +158,7 @@ export async function PATCH(
           }
 
           const [farmerOwner] = await tx
-            .select({ userId: farmers.userId })
+            .select({ userId: farmers.userId, farmName: farmers.farmName })
             .from(farmers)
             .where(eq(farmers.id, order.farmerId));
 
@@ -166,6 +167,7 @@ export async function PATCH(
             paymentChanged: nextPaymentStatus !== order.paymentStatus,
             nextPaymentStatus,
             farmerUserId: farmerOwner?.userId,
+            farmName: farmerOwner?.farmName,
           };
         });
       } catch (err) {
@@ -186,21 +188,48 @@ export async function PATCH(
       }
 
       if (status) {
+        const shortCode = `FC-${orderId.slice(-4).toUpperCase()}`;
+        const farmLabel = txOutcome.farmName || "The farmer";
+
         if (status === "CANCELLED" && txOutcome.farmerUserId && session.role !== "FARMER") {
           await createNotification({
             userId: txOutcome.farmerUserId,
             type: "ORDER_REJECTED",
-            title: "Order Cancelled by Buyer",
-            message: `Order #${orderId.slice(-4).toUpperCase()} was cancelled by the buyer. Reserved stock has been restored.`,
+            title: "Order Request Cancelled by Buyer",
+            message: `Order request #${shortCode} was cancelled by the buyer. Reserved stock has been restored.`,
           });
         } else {
           const notifMap: Partial<Record<string, { type: AppNotificationType; title: string; msg: string }>> = {
-            ACCEPTED: { type: "ORDER_ACCEPTED", title: "Order Accepted", msg: "The farmer accepted your order and will begin preparing it." },
-            PREPARING: { type: "ORDER_ACCEPTED", title: "Order Being Prepared", msg: "Your fresh produce order is now being harvested and packed." },
-            REJECTED: { type: "ORDER_REJECTED", title: "Order Declined", msg: "The farmer could not fulfill this order. Any reserved stock has been restored." },
-            CANCELLED: { type: "ORDER_REJECTED", title: "Order Cancelled", msg: "This order was cancelled and any reserved stock has been restored." },
-            READY: { type: "ORDER_READY", title: "Order Ready!", msg: "Your fresh produce order is ready for pickup or delivery." },
-            COMPLETED: { type: "ORDER_COMPLETED", title: "Order Completed", msg: "Your order is complete. Share a review to help other local buyers!" },
+            ACCEPTED: {
+              type: "ORDER_ACCEPTED",
+              title: "Order Confirmed!",
+              msg: `${farmLabel} approved and confirmed your order (#${shortCode}). Harvest preparation will begin shortly.`,
+            },
+            PREPARING: {
+              type: "ORDER_ACCEPTED",
+              title: "Preparing Your Harvest",
+              msg: `${farmLabel} is packing your order (#${shortCode}).`,
+            },
+            REJECTED: {
+              type: "ORDER_REJECTED",
+              title: "Order Request Declined",
+              msg: `${farmLabel} could not fulfill order #${shortCode}. Any reserved stock has been released.`,
+            },
+            CANCELLED: {
+              type: "ORDER_REJECTED",
+              title: "Order Cancelled",
+              msg: `${farmLabel} cancelled order #${shortCode} and any reserved stock has been released.`,
+            },
+            READY: {
+              type: "ORDER_READY",
+              title: "Order Ready!",
+              msg: `Your order #${shortCode} from ${farmLabel} is ready for pickup or delivery.`,
+            },
+            COMPLETED: {
+              type: "ORDER_COMPLETED",
+              title: "Order Delivered",
+              msg: `Your order #${shortCode} from ${farmLabel} is complete. Share a review to help other local buyers!`,
+            },
           };
           const info = notifMap[status];
           if (info && txOutcome.updated.buyerId) {

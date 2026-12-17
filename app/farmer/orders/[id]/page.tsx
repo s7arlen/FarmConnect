@@ -31,8 +31,8 @@ import { toast } from "sonner";
 import type { Order, OrderStatus } from "@/types/order";
 
 const ACTION_LABELS: Record<string, string> = {
-  ACCEPTED: "Accept Order",
-  REJECTED: "Reject Order",
+  ACCEPTED: "Approve & Confirm Order",
+  REJECTED: "Decline Request",
   PREPARING: "Mark Preparing",
   READY: "Mark Ready",
   COMPLETED: "Mark Completed",
@@ -180,7 +180,11 @@ export default function FarmerOrderDetailPage() {
             : prev
         );
         setConfirmAction(null);
-        toast.success(`Order ${getOrderStatusLabel(newStatus).toLowerCase()}`);
+        toast.success(
+          newStatus === "ACCEPTED"
+            ? "Order approved! Confirmation sent to buyer."
+            : `Order ${getOrderStatusLabel(newStatus).toLowerCase()}`
+        );
 
         if (newStatus === "COMPLETED") {
           setTimeout(() => router.push("/farmer/orders"), 1200);
@@ -370,7 +374,12 @@ export default function FarmerOrderDetailPage() {
       {nextStatuses.length > 0 && (
         <Card>
           <CardContent className="p-5">
-            <h2 className="font-semibold text-brand-text text-sm mb-3">Actions</h2>
+            <h2 className="font-semibold text-brand-text text-sm mb-2">Actions</h2>
+            {order.status === "REQUESTED" && (
+              <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mb-3">
+                Review the requested items above and tap <strong>Approve &amp; Confirm Order</strong> to confirm this order with the buyer.
+              </p>
+            )}
             <div className="flex flex-col gap-2">
               {nextStatuses.map((status) => (
                 <Button

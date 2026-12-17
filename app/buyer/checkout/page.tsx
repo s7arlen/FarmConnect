@@ -400,8 +400,8 @@ export default function CheckoutPage() {
       setOrderPlaced(true);
       toast.success(
         createdIds.length > 1
-          ? `${createdIds.length} farm orders requested!`
-          : "Order placed successfully!"
+          ? `${createdIds.length} farm order requests sent! Waiting for approval.`
+          : "Order request sent! Waiting for farmer approval."
       );
     } catch {
       toast.error("Network error while placing order. Please try again.");
@@ -529,22 +529,22 @@ export default function CheckoutPage() {
               <circle cx="96" cy="18" r="2.2" fill="#FBBF24" />
               <circle cx="24" cy="74" r="2" fill="#FBBF24" />
             </svg>
-            <div className="w-16 h-16 rounded-full bg-[#2E7D32] text-white flex items-center justify-center shadow-sm relative z-10">
-              <Check className="w-8 h-8 stroke-[3]" aria-hidden="true" />
+            <div className="w-16 h-16 rounded-full bg-[#F59E0B] text-white flex items-center justify-center shadow-sm relative z-10">
+              <Clock className="w-8 h-8 stroke-[2.5]" aria-hidden="true" />
             </div>
           </div>
 
           <h1 className="text-2xl font-bold text-[#122B1D] tracking-tight mt-2">
-            Order Confirmed!
+            Order Request Sent!
           </h1>
           <p className="text-[13px] text-[#526358] mt-1 leading-relaxed">
-            Your morning harvest is being packed at {farmNames.length} local{" "}
-            {farmNames.length === 1 ? "farm" : "farms"}.
+            Sent to {farmNames.length} local{" "}
+            {farmNames.length === 1 ? "farm" : "farms"}. You will receive confirmation once the farmer approves your request.
           </p>
 
           <div className="mt-3.5">
-            <span className="inline-block bg-[#E8F3EA] text-[#1B5E20] text-xs font-semibold px-3.5 py-1.5 rounded-full">
-              Order #{displayCode} • Paid ₹{totalPayable} via {paymentLabel}
+            <span className="inline-block bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A] text-xs font-semibold px-3.5 py-1.5 rounded-full">
+              Request #{displayCode} • ₹{totalPayable} ({paymentLabel}) • Awaiting Farm Approval
             </span>
           </div>
 
@@ -576,18 +576,18 @@ export default function CheckoutPage() {
           </div>
         </motion.div>
 
-        {/* Estimated Delivery Card */}
+        {/* Requested Delivery Card */}
         <section
-          aria-label="Estimated Delivery"
+          aria-label="Requested Delivery Window"
           className="mx-4 mt-4 bg-white rounded-2xl border border-[#E5ECE7] p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)]"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#122B1D]">
               <Clock className="w-4 h-4 text-[#122B1D]" aria-hidden="true" />
-              <span>Estimated Delivery</span>
+              <span>Requested Delivery Slot</span>
             </span>
-            <span className="rounded-full bg-[#F59E0B] text-white text-[10px] font-bold uppercase tracking-wide px-2.5 py-1 flex-shrink-0">
-              {slot === "DAWN" ? "EXPRESS DAWN DELIVERY" : "EVENING HARVEST SLOT"}
+            <span className="rounded-full bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A] text-[10px] font-bold uppercase tracking-wide px-2.5 py-1 flex-shrink-0">
+              PENDING APPROVAL
             </span>
           </div>
 
@@ -597,10 +597,11 @@ export default function CheckoutPage() {
               : "Today, 5:00 PM – 7:00 PM"}
           </p>
           <p className="text-xs text-[#526358] mt-0.5">
-            Picked fresh at dawn • Delivering to Home, {addressShort}
+            {slot === "DAWN" ? "Express Dawn Delivery" : "Evening Harvest Slot"} •{" "}
+            Delivering to Home, {addressShort}
           </p>
-          <p className="text-xs font-medium text-[#1B5E20] mt-2.5">
-            Packing at Farm → Out for Delivery → Arriving
+          <p className="text-xs font-medium text-[#92400E] mt-2.5">
+            Request Sent ✓ → Waiting for Farmer Approval → Harvest &amp; Delivery
           </p>
         </section>
 
@@ -640,7 +641,7 @@ export default function CheckoutPage() {
             }
             className="w-full rounded-full bg-[#1B5E20] hover:bg-[#144718] active:scale-[0.99] text-white font-semibold text-[15px] py-4 flex items-center justify-center gap-2 shadow-sm transition-all"
           >
-            <span>Track Live Farm Delivery</span>
+            <span>Track Approval &amp; Order Status</span>
             <ArrowRight className="w-4 h-4 stroke-[2.2]" aria-hidden="true" />
           </Link>
 

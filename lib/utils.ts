@@ -93,12 +93,12 @@ export function calculateDistance(
 
 export function getOrderStatusLabel(status: string): string {
   const labels: Record<string, string> = {
-    REQUESTED: "Requested",
-    ACCEPTED: "Accepted",
-    PREPARING: "Preparing",
-    READY: "Ready for Pickup",
-    COMPLETED: "Completed",
-    REJECTED: "Rejected",
+    REQUESTED: "Awaiting Approval",
+    ACCEPTED: "Order Confirmed",
+    PREPARING: "Preparing Harvest",
+    READY: "Ready for Pickup / Delivery",
+    COMPLETED: "Delivered",
+    REJECTED: "Declined",
     CANCELLED: "Cancelled",
   };
   return labels[status] || status;
@@ -106,9 +106,9 @@ export function getOrderStatusLabel(status: string): string {
 
 export function getOrderStatusColor(status: string): string {
   const colors: Record<string, string> = {
-    REQUESTED: "bg-blue-100 text-blue-700",
-    ACCEPTED: "bg-green-100 text-green-700",
-    PREPARING: "bg-amber-100 text-amber-700",
+    REQUESTED: "bg-amber-100 text-amber-800",
+    ACCEPTED: "bg-emerald-100 text-emerald-800",
+    PREPARING: "bg-blue-100 text-blue-700",
     READY: "bg-emerald-100 text-emerald-700",
     COMPLETED: "bg-gray-100 text-gray-700",
     REJECTED: "bg-red-100 text-red-700",

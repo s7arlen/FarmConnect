@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -283,6 +283,7 @@ export default function OrderTrackingPage() {
   const orderId = typeof params?.id === "string" ? params.id : "";
 
   const [order, setOrder] = useState<DetailedOrder | null>(null);
+  const prevStatusRef = useRef<OrderStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [mapZoom, setMapZoom] = useState(1);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -411,15 +412,29 @@ export default function OrderTrackingPage() {
     if (!orderId) return;
     let active = true;
 
-    async function loadOrder() {
-      setLoading(true);
+    async function fetchRemoteOrder(showSpinner: boolean) {
+      if (showSpinner) setLoading(true);
       try {
         const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}`);
-        if (!active) return;
+        if (!active) return false;
 
         if (res.ok) {
           const data = await res.json();
           if (data?.order) {
+            const incomingStatus = data.order.status as OrderStatus;
+            if (
+              prevStatusRef.current === "REQUESTED" &&
+              incomingStatus === "ACCEPTED"
+            ) {
+              toast.success("Good news! Your order has been confirmed by the farmer.");
+            } else if (
+              prevStatusRef.current &&
+              prevStatusRef.current !== incomingStatus &&
+              incomingStatus === "READY"
+            ) {
+              toast.success("Your harvest order is ready for pickup or delivery!");
+            }
+            prevStatusRef.current = incomingStatus;
             setOrder(data.order);
             try {
               localStorage.setItem(
@@ -429,19 +444,26 @@ export default function OrderTrackingPage() {
             } catch {
               // Ignore
             }
-            return;
+            return true;
           }
         }
       } catch {
         // Fall through to cached/demo lookup
+      } finally {
+        if (active && showSpinner) setLoading(false);
       }
+      return false;
+    }
 
-      if (!active) return;
+    fetchRemoteOrder(true).then((foundRemote) => {
+      if (!active || foundRemote) return;
 
       try {
         const cached = localStorage.getItem(`order_${orderId}`);
         if (cached) {
-          setOrder(JSON.parse(cached));
+          const parsed = JSON.parse(cached);
+          prevStatusRef.current = parsed.status || "REQUESTED";
+          setOrder(parsed);
           return;
         }
       } catch {
@@ -450,16 +472,27 @@ export default function OrderTrackingPage() {
 
       const staticDemo = DEMO_ORDERS.find((o) => o.id === orderId);
       if (staticDemo) {
+        prevStatusRef.current = staticDemo.status;
         setOrder(staticDemo);
       }
-    }
-
-    loadOrder().finally(() => {
-      if (active) setLoading(false);
     });
+
+    // Visibility-aware polling every 10s so farmer approval reflects live on buyer screen
+    const interval = setInterval(() => {
+      const current = prevStatusRef.current;
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState === "visible" &&
+        current &&
+        !["COMPLETED", "CANCELLED", "REJECTED"].includes(current)
+      ) {
+        void fetchRemoteOrder(false);
+      }
+    }, 10000);
 
     return () => {
       active = false;
+      clearInterval(interval);
     };
   }, [orderId]);
 
@@ -486,6 +519,10 @@ export default function OrderTrackingPage() {
   }
 
   const orderStatus = (order.status || "REQUESTED") as OrderStatus;
+  const isRequested = orderStatus === "REQUESTED";
+  const isAccepted = orderStatus === "ACCEPTED";
+  const isPreparing = orderStatus === "PREPARING";
+  const isReady = orderStatus === "READY";
   const isCompleted = orderStatus === "COMPLETED";
   const isCancelledOrRejected =
     orderStatus === "CANCELLED" || orderStatus === "REJECTED";
@@ -503,44 +540,107 @@ export default function OrderTrackingPage() {
     ? "Delivered"
     : isCancelledOrRejected
     ? getOrderStatusLabel(orderStatus)
+    : isRequested
+    ? "Awaiting Approval"
+    : isAccepted
+    ? "Order Confirmed"
+    : isPreparing
+    ? "Packing Harvest"
     : "Arriving in 18 mins";
+
   const headlineStatus = isCompleted
     ? "Harvest Delivered"
-    : isCancelledOrRejected
-    ? `Order ${getOrderStatusLabel(orderStatus)}`
+    : orderStatus === "REJECTED"
+    ? "Request Declined"
+    : orderStatus === "CANCELLED"
+    ? "Order Cancelled"
+    : isRequested
+    ? "Waiting for Farmer Approval"
+    : isAccepted
+    ? "Order Confirmed!"
+    : isPreparing
+    ? "Preparing Your Harvest"
     : "On the Way";
+
   const arrivalChipText = isCompleted
     ? "Delivered"
+    : isRequested
+    ? "Pending Approval"
+    : isAccepted
+    ? "Confirmed"
     : isEvening
-    ? "6:15 PM Arrival"
+    ? "6:15 PM Slot"
     : "7:45 AM Arrival";
+
+  const proximityMessage = isCancelledOrRejected
+    ? orderStatus === "REJECTED"
+      ? `${primaryFarm} could not fulfill this request. Reserved stock was released.`
+      : "This order was cancelled and any reserved stock has been returned."
+    : isRequested
+    ? `Request sent to ${primaryFarm}. Your order will be confirmed as soon as the farmer approves it.`
+    : isAccepted
+    ? `Confirmed by ${primaryFarm}! Your order is queued for fresh harvest packing.`
+    : isPreparing
+    ? `${primaryFarm} is freshly harvesting and packing your items in eco-crates.`
+    : isCompleted
+    ? "Delivered safely by Ramesh Gowda."
+    : "Ramesh is 1.4 km away, driving safely.";
+
+  const stepState = (stepIdx: number): "done" | "active" | "pending" => {
+    const rankMap: Record<OrderStatus, number> = {
+      REQUESTED: 1,
+      ACCEPTED: 2,
+      PREPARING: 3,
+      READY: 4,
+      COMPLETED: 5,
+      REJECTED: 0,
+      CANCELLED: 0,
+    };
+    const currentRank = rankMap[orderStatus] ?? 1;
+    if (isCompleted) return "done";
+    if (stepIdx < currentRank) return "done";
+    if (stepIdx === currentRank) return "active";
+    return "pending";
+  };
 
   const steps = [
     {
-      title: "Harvested at Dawn • 6:00 AM",
-      subtitle: `${primaryFarm} • Freshly picked`,
-      state: "done" as const,
+      title: "Order Request Sent",
+      subtitle: `Submitted to ${primaryFarm} • Inventory reserved`,
+      state: stepState(0),
     },
     {
-      title: `Packed at ${primaryFarm} • 6:45 AM`,
-      subtitle: "Quality checked & packed in eco-crates",
-      state: "done" as const,
+      title: isRequested ? "Awaiting Farmer Approval" : "Confirmed by Farmer",
+      subtitle: isRequested
+        ? `${primaryFarm} is reviewing your request`
+        : `${primaryFarm} approved your order request`,
+      state: stepState(1),
     },
     {
-      title: "Out for Express Delivery • 7:12 AM",
+      title: `Harvested & Packed at ${primaryFarm}`,
+      subtitle:
+        isPreparing || isReady || isCompleted
+          ? "Quality checked & packed in eco-crates"
+          : "Begins after farmer confirmation",
+      state: stepState(2),
+    },
+    {
+      title: "Out for Express Delivery",
       subtitle: isCompleted
         ? "Delivered safely by Ramesh Gowda"
-        : "Ramesh Gowda is on his way to your location",
-      state: isCompleted ? ("done" as const) : ("active" as const),
+        : isReady
+        ? "Ramesh Gowda is on his way to your location"
+        : "Dispatched once packing completes",
+      state: stepState(3),
     },
     {
       title: `Delivered to ${activeLocation} Home`,
       subtitle: isCompleted
         ? "Completed & received"
         : isEvening
-        ? "Expected by 6:15 PM"
-        : "Expected by 7:45 AM",
-      state: isCompleted ? ("done" as const) : ("pending" as const),
+        ? "Target slot: 5:00 PM – 7:00 PM"
+        : "Target slot: 7:30 AM – 9:00 AM",
+      state: stepState(4),
     },
   ];
 
@@ -626,18 +726,25 @@ export default function OrderTrackingPage() {
         <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-[#526358]">
           <Sun className="w-3.5 h-3.5 text-[#F59E0B]" aria-hidden="true" />
           <span>
-            {isEvening ? "Evening Harvest Slot" : "Express Dawn Delivery"} •
-            Fresh from {primaryFarm}
+            {isEvening ? "Evening Harvest Slot" : "Express Dawn Delivery"} •{" "}
+            {primaryFarm}
           </span>
         </p>
 
-        {/* Proximity Strip */}
-        <div className="mt-3 rounded-xl bg-[#F3F6F4] px-3.5 py-2 text-xs font-medium text-[#122B1D]">
-          {isCancelledOrRejected
-            ? `This order was ${getOrderStatusLabel(orderStatus).toLowerCase()}.`
-            : isCompleted
-            ? "Delivered safely by Ramesh Gowda"
-            : "Ramesh is 1.4 km away, driving safely"}
+        {/* Status Callout Strip */}
+        <div
+          className={cn(
+            "mt-3 rounded-xl px-3.5 py-2.5 text-xs font-medium",
+            isRequested
+              ? "bg-[#FEF3C7] border border-[#FDE68A] text-[#92400E]"
+              : isAccepted || isCompleted
+              ? "bg-[#E8F3EA] border border-[#CDE3D1] text-[#1B5E20]"
+              : orderStatus === "REJECTED"
+              ? "bg-red-50 border border-red-200 text-red-700"
+              : "bg-[#F3F6F4] text-[#122B1D]"
+          )}
+        >
+          {proximityMessage}
         </div>
 
         {/* 4-Step Vertical Harvest & Delivery Timeline */}
@@ -708,35 +815,59 @@ export default function OrderTrackingPage() {
           </div>
         )}
 
-        {/* Delivery Partner Card */}
-        <div className="mt-4 rounded-2xl border border-[#E5ECE7] bg-white p-3.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-full bg-[#1B5E20] text-white font-bold text-sm flex items-center justify-center flex-shrink-0 ring-2 ring-[#E8F3EA]">
-              RG
-            </div>
+        {/* Delivery Partner Card (shown once farmer confirms) OR Pending Cancel Strip */}
+        {isRequested ? (
+          <div className="mt-4 rounded-2xl border border-[#E5ECE7] bg-[#F8FAF8] p-3.5 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-sm font-bold text-[#122B1D] truncate">
-                Ramesh Gowda
+              <p className="text-xs font-bold text-[#122B1D]">
+                Delivery Partner Assigned After Confirmation
               </p>
-              <p className="text-xs text-[#526358] flex items-center gap-1 flex-wrap">
-                <span>Farm Express Partner • 4.9</span>
-                <Star
-                  className="w-3.5 h-3.5 fill-[#F59E0B] text-[#F59E0B] inline"
-                  aria-hidden="true"
-                />
-                <span>(1,240 deliveries)</span>
+              <p className="text-[11px] text-[#526358] mt-0.5">
+                Changed your mind before {primaryFarm} approves?
               </p>
             </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="text-red-600 border-red-200 hover:bg-red-50 h-8 text-xs flex-shrink-0"
+              onClick={() => setConfirmCancelOpen(true)}
+            >
+              Cancel Request
+            </Button>
           </div>
+        ) : (
+          !isCancelledOrRejected && (
+            <div className="mt-4 rounded-2xl border border-[#E5ECE7] bg-white p-3.5 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-11 h-11 rounded-full bg-[#1B5E20] text-white font-bold text-sm flex items-center justify-center flex-shrink-0 ring-2 ring-[#E8F3EA]">
+                  RG
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-[#122B1D] truncate">
+                    Ramesh Gowda
+                  </p>
+                  <p className="text-xs text-[#526358] flex items-center gap-1 flex-wrap">
+                    <span>Farm Express Partner • 4.9</span>
+                    <Star
+                      className="w-3.5 h-3.5 fill-[#F59E0B] text-[#F59E0B] inline"
+                      aria-hidden="true"
+                    />
+                    <span>(1,240 deliveries)</span>
+                  </p>
+                </div>
+              </div>
 
-          <a
-            href={`tel:${order.farmerPhone || "+919448200001"}`}
-            aria-label="Call delivery partner Ramesh Gowda"
-            className="w-[42px] h-[42px] rounded-full bg-[#1B5E20] hover:bg-[#144718] text-white flex items-center justify-center flex-shrink-0 shadow-xs transition-colors"
-          >
-            <Phone className="w-4 h-4" aria-hidden="true" />
-          </a>
-        </div>
+              <a
+                href={`tel:${order.farmerPhone || "+919448200001"}`}
+                aria-label="Call delivery partner Ramesh Gowda"
+                className="w-[42px] h-[42px] rounded-full bg-[#1B5E20] hover:bg-[#144718] text-white flex items-center justify-center flex-shrink-0 shadow-xs transition-colors"
+              >
+                <Phone className="w-4 h-4" aria-hidden="true" />
+              </a>
+            </div>
+          )
+        )}
 
         {/* Collapsible Order Details Bar */}
         <div className="mt-3.5 rounded-2xl border border-[#E5ECE7] bg-[#F8FAF8] overflow-hidden">
@@ -749,7 +880,11 @@ export default function OrderTrackingPage() {
             <div className="flex items-center gap-2 min-w-0">
               <span className="text-[13px] font-bold text-[#122B1D] whitespace-nowrap">
                 {totalUnits} {totalUnits === 1 ? "Item" : "Items"} • ₹{totalPaid}{" "}
-                Paid
+                {order.paymentStatus === "PAID"
+                  ? "Paid"
+                  : order.paymentMethod === "UPI"
+                  ? "UPI"
+                  : "COD"}
               </span>
 
               {/* Miniature Produce Thumbnails */}
